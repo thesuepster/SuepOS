@@ -1,0 +1,15 @@
+# Never commit private key material or repo state
+*.key
+*secret*
+*.rev
+private-keys-v1.d/
+secring.*
+pubring.kbx*
+trustdb.gpg
+gnupg/
+# reprepro state and output (lives in ~/.local/share/suepos/apt)
+apt/db/
+apt/public/
+# build output
+*.iso
+build/

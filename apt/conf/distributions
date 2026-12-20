@@ -1,0 +1,9 @@
+Origin: SuepOS
+Label: SuepOS
+Suite: andromeda
+Codename: andromeda
+Version: 13
+Architectures: amd64 source
+Components: main
+Description: SuepOS 13 "Andromeda" (Debian 13 trixie)
+SignWith: default

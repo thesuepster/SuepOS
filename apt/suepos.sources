@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://apt.suep.org
+Suites: andromeda
+Components: main
+Signed-By: /usr/share/keyrings/suepos-archive-keyring.gpg
