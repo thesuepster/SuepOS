@@ -27,7 +27,9 @@ echo "■ 1/4 Building the package lists (reprepro, in $BOX)"
 mkdir -p "$STATE" "$PUB"
 box reprepro --basedir "$STATE" --confdir "$REPO/apt/conf" --outdir "$PUB" export
 
-echo "■ 2/4 Signing with your key (gpg may ask for your passphrase)"
+echo "■ 2/4 Signing with your key (gpg may ask for your passphrase, possibly in a pop-up window)"
+export GPG_TTY="$(tty 2>/dev/null || true)"
+gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1 || true
 for d in "$PUB"/dists/*/; do
   rm -f "$d/InRelease" "$d/Release.gpg"
   gpg --yes --local-user "$FPR" --digest-algo SHA512 --clearsign -o "$d/InRelease" "$d/Release"
