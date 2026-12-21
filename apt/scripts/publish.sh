@@ -12,6 +12,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="${SUEPOS_APT_STATE:-$HOME/.local/share/suepos/apt}"
 export GNUPGHOME="${SUEPOS_GNUPGHOME:-$HOME/.local/share/suepos/gnupg}"
 export GPG_TTY="$(tty 2>/dev/null || true)"
+gpgconf --homedir "$GNUPGHOME" --create-socketdir 2>/dev/null || true
 REMOTE="${SUEPOS_R2_REMOTE:-suepos-r2:suepos-apt}"
 PUB="$STATE/public"
 
