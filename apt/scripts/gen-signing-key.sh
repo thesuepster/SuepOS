@@ -61,7 +61,8 @@ mkdir -p "$SIGNHOME"; chmod 700 "$SIGNHOME"
 # Plain pubring.kbx, no keyboxd: Tumbleweed's newer gpg would otherwise switch this
 # keyring to keyboxd, which Debian's gpg in the build container can't read.
 echo "# no use-keyboxd: keep pubring.kbx readable by every gpg version" > "$SIGNHOME/common.conf"
-gpg --homedir "$SIGNHOME" --batch --import "$OUT/signing-subkey-only.secret.asc"
+gpg --homedir "$SIGNHOME" --import "$OUT/signing-subkey-only.secret.asc"   # not --batch: newer gpg may need your passphrase here
+gpg --homedir "$SIGNHOME" --list-secret-keys "$FPR" | grep -q "^ssb " || { echo "Signing subkey did not import into $SIGNHOME"; exit 1; }
 gpg --homedir "$SIGNHOME" --batch --import-ownertrust <<<"$FPR:6:"
 
 echo
