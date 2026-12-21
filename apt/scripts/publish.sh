@@ -1,46 +1,55 @@
 #!/usr/bin/env bash
-# Export (sign) the SuepOS APT repo and upload it to R2 (served at apt.suep.org).
-# Run it from the host or the container: it hops into suepos-build by itself.
+# Build, sign and upload the SuepOS APT repo (served at https://apt.suep.org).
+# Run it on the Tachyon HOST (not inside the 📦 container):
 #
-#   apt/scripts/publish.sh                 # export + upload
-#   apt/scripts/publish.sh --no-upload     # export only
+#   apt/scripts/publish.sh                 # build + sign + upload
+#   apt/scripts/publish.sh --no-upload     # build + sign only
+#
+# reprepro and rclone run inside the suepos-build container; signing runs on the
+# host with your normal gpg keyring, where the signing subkey lives.
 set -euo pipefail
-ARGS=("$@")
-. "$(dirname "$0")/_inbox.sh"; suepos_inbox reprepro gpg gpgv rclone
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="${SUEPOS_APT_STATE:-$HOME/.local/share/suepos/apt}"
-export GNUPGHOME="${SUEPOS_GNUPGHOME:-$HOME/.local/share/suepos/gnupg}"
-export GPG_TTY="$(tty 2>/dev/null || true)"
-gpgconf --homedir "$GNUPGHOME" --create-socketdir 2>/dev/null || true
 REMOTE="${SUEPOS_R2_REMOTE:-suepos-r2:suepos-apt}"
 PUB="$STATE/public"
+BOX="${SUEPOS_BUILD_BOX:-suepos-build}"
+KEYRING="$REPO/apt/keys/suepos-archive-keyring.gpg"
 
+if [[ -n "${CONTAINER_ID:-}" || -f /run/.containerenv ]]; then
+  echo "Run this on the host, not inside the container (signing uses your host gpg)."; exit 1
+fi
 [[ -f "$REPO/apt/keys/FINGERPRINT" ]] || { echo "No public key yet: run gen-signing-key.sh first"; exit 1; }
+FPR="$(cat "$REPO/apt/keys/FINGERPRINT")"
+box() { distrobox enter --root "$BOX" -- "$@"; }
+
+echo "■ 1/4 Building the package lists (reprepro, in $BOX)"
 mkdir -p "$STATE" "$PUB"
-RR=(reprepro --basedir "$STATE" --confdir "$REPO/apt/conf" --outdir "$PUB")
+box reprepro --basedir "$STATE" --confdir "$REPO/apt/conf" --outdir "$PUB" export
 
-"${RR[@]}" export
-cp "$REPO/apt/keys/suepos-archive-keyring.gpg" "$REPO/apt/keys/suepos-archive-keyring.asc" "$PUB/"
-cp "$REPO/apt/suepos.sources" "$PUB/"
-
-# Check our own signature before anything goes out
+echo "■ 2/4 Signing with your key (gpg may ask for your passphrase)"
 for d in "$PUB"/dists/*/; do
-  gpgv --keyring "$REPO/apt/keys/suepos-archive-keyring.gpg" "$d/InRelease" >/dev/null 2>&1 \
+  rm -f "$d/InRelease" "$d/Release.gpg"
+  gpg --yes --local-user "$FPR" --digest-algo SHA512 --clearsign -o "$d/InRelease" "$d/Release"
+  gpg --yes --local-user "$FPR" --digest-algo SHA512 --armor --detach-sign -o "$d/Release.gpg" "$d/Release"
+  gpgv --keyring "$KEYRING" "$d/InRelease" >/dev/null 2>&1 \
     || { echo "Signature check failed for $d"; exit 1; }
 done
-echo "■ Signed and verified: $(ls "$PUB/dists")"
+cp "$KEYRING" "$REPO/apt/keys/suepos-archive-keyring.asc" "$REPO/apt/suepos.sources" "$PUB/"
+echo "  signed and verified: $(ls "$PUB/dists")"
 
 [[ "${1:-}" == "--no-upload" ]] && exit 0
 
-# Pool first (immutable), then indexes (short cache), so clients never see an
-# index pointing at a file that isn't uploaded yet.
-[[ -d "$PUB/pool" ]] && rclone copy "$PUB/pool" "$REMOTE/pool" \
+echo "■ 3/4 Uploading to R2 (rclone, in $BOX)"
+# Package files first (cached forever), then the lists (cached 60 s), so a list
+# never points at a file that isn't uploaded yet.
+[[ -d "$PUB/pool" ]] && box rclone copy "$PUB/pool" "$REMOTE/pool" \
   --header-upload "Cache-Control: public, max-age=31536000, immutable"
-rclone copy "$PUB" "$REMOTE" --exclude "pool/**" --exclude "dists/**" \
+box rclone copy "$PUB" "$REMOTE" --exclude "pool/**" --exclude "dists/**" \
   --header-upload "Cache-Control: public, max-age=3600"
-rclone sync "$PUB/dists" "$REMOTE/dists" \
+box rclone sync "$PUB/dists" "$REMOTE/dists" \
   --header-upload "Cache-Control: public, max-age=60"
-[[ -d "$PUB/pool" ]] && rclone sync "$PUB/pool" "$REMOTE/pool" \
+[[ -d "$PUB/pool" ]] && box rclone sync "$PUB/pool" "$REMOTE/pool" \
   --header-upload "Cache-Control: public, max-age=31536000, immutable"
-echo "■ Uploaded to $REMOTE → https://apt.suep.org"
+
+echo "■ 4/4 Done → https://apt.suep.org/dists/$(ls "$PUB/dists" | head -1)/InRelease"

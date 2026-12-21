@@ -38,7 +38,7 @@ apt/scripts/gen-signing-key.sh /run/media/$USER/<stick>
   revocation certificate. Make a second copy of the stick's folder, then
   unplug it.
 - The **signing subkey** (ed25519, 2 years) is also kept in
-  `~/.local/share/suepos/gnupg`, the keyring `publish.sh` signs with.
+  your normal gpg keyring (`~/.gnupg`) on the Tachyon, which `publish.sh` signs with.
   If the Tachyon is ever compromised, revoke that subkey with the primary
   from the stick and make a new one; the key users trust doesn't change.
 - Only the **public key** lands in the repo (`apt/keys/`). `.gitignore`
@@ -55,8 +55,11 @@ apt/scripts/gen-signing-key.sh /run/media/$USER/<stick>
 
 ## 4. Publish and test
 
+Run these on the host, not inside the container. `publish.sh` runs reprepro and
+rclone inside `suepos-build` itself, and signs on the host with your gpg.
+
 ```sh
-apt/scripts/publish.sh      # reprepro export → signed dists → upload to R2
+apt/scripts/publish.sh      # reprepro export → sign on host → upload to R2
 apt/scripts/test-apt.sh     # fresh debian:trixie container runs apt update against apt.suep.org
 ```
 

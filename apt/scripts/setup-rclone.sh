@@ -4,8 +4,6 @@
 #   R2 → Manage API tokens → Create API token → "Object Read & Write",
 #   limited to the suepos-apt bucket.
 set -euo pipefail
-ARGS=("$@")
-. "$(dirname "$0")/_inbox.sh"; suepos_inbox rclone
 ACCOUNT_ID="6be27aa54cc6ca30950e956bc6299f84"
 read -rp  "R2 Access Key ID: " AKID
 read -rsp "R2 Secret Access Key: " SECRET; echo

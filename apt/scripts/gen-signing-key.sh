@@ -8,7 +8,7 @@
 #   - A primary key (certify only, ed25519, 10 years). Its secret part goes
 #     ONLY to the USB stick, together with a revocation certificate.
 #   - A signing subkey (ed25519, 2 years). Its secret part goes to the USB stick
-#     and into ~/.local/share/suepos/gnupg, the keyring publish.sh signs with.
+#     and into your normal gpg keyring (~/.gnupg), which publish.sh signs with.
 #   - The public key, written into apt/keys/ in this repo (safe to commit).
 #
 # Nothing secret is ever written inside the repository.
@@ -19,12 +19,8 @@ USB="${1:?usage: $0 /path/to/offline/usb}"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 KEYS="$REPO/apt/keys"
-SIGNHOME="${SUEPOS_GNUPGHOME:-$HOME/.local/share/suepos/gnupg}"
+SIGNHOME="${SUEPOS_GNUPGHOME:-$HOME/.gnupg}"   # your normal gpg keyring
 NAME_UID="SuepOS Archive Signing Key <apt@suep.org>"
-
-if [[ -e "$SIGNHOME/pubring.kbx" ]]; then
-  echo "$SIGNHOME already has a keyring. Refusing to overwrite it."; exit 1
-fi
 
 # Generate in a throwaway keyring in RAM so the primary secret never touches the disk.
 WORK="$(mktemp -d -p /dev/shm suepos-gpg.XXXXXX)"
@@ -58,12 +54,6 @@ echo "$FPR"                 > "$KEYS/FINGERPRINT"
 
 # Day-to-day signing keyring: subkey secret only (the primary shows as "sec#")
 mkdir -p "$SIGNHOME"; chmod 700 "$SIGNHOME"
-# Plain pubring.kbx, no keyboxd: Tumbleweed's newer gpg would otherwise switch this
-# keyring to keyboxd, which Debian's gpg in the build container can't read.
-echo "# no use-keyboxd: keep pubring.kbx readable by every gpg version" > "$SIGNHOME/common.conf"
-# A non-default homedir needs its own agent socket dir under /run/user, or gpg
-# fails with "error sending to agent: No such file or directory".
-gpgconf --homedir "$SIGNHOME" --create-socketdir 2>/dev/null || true
 gpg --homedir "$SIGNHOME" --import "$OUT/signing-subkey-only.secret.asc"   # not --batch: newer gpg may need your passphrase here
 gpg --homedir "$SIGNHOME" --list-secret-keys "$FPR" | grep -q "^ssb " || { echo "Signing subkey did not import into $SIGNHOME"; exit 1; }
 gpg --homedir "$SIGNHOME" --batch --import-ownertrust <<<"$FPR:6:"
