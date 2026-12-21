@@ -12,13 +12,23 @@ session=plasma.desktop
 mkdir -p /etc/sddm.conf.d
 printf '[Autologin]\nUser=%s\nSession=%s\n' "$user" "$session" > /etc/sddm.conf.d/zz-suepos-live.conf
 
+# Name the live user after SuepOS (live-config calls it "Debian Live user").
+chfn -f "$(. /etc/os-release; echo "$NAME") Live User" "$user" || true
+
 # fish, in case the live user was made before adduser.conf was read.
 [ -x /usr/bin/fish ] && usermod -s /usr/bin/fish "$user" || true
 
+home=$(getent passwd "$user" | cut -d: -f6)
+group=$(id -gn "$user")
+
+# Never lock the screen in the live session: nobody knows the password, and a
+# long install would lock them out. (Only the live user's home; not installed.)
+install -d -o "$user" -g "$group" "$home/.config"
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "$home/.config/kscreenlockerrc"
+chown "$user:$group" "$home/.config/kscreenlockerrc"
+
 # "Install SuepOS" icon on the live desktop.
 if [ -e /usr/share/applications/suepos-install.desktop ]; then
-  home=$(getent passwd "$user" | cut -d: -f6)
-  group=$(id -gn "$user")
   install -d -o "$user" -g "$group" "$home/Desktop"
   install -m 755 -o "$user" -g "$group" /usr/share/applications/suepos-install.desktop "$home/Desktop/"
 fi
