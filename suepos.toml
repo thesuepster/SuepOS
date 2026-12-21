@@ -17,6 +17,11 @@ support_url = "https://github.com/thesuepster/SuepOS"
 bug_url     = "https://github.com/thesuepster/SuepOS/issues"
 accent      = "#ffb000"       # amber phosphor; the full theme comes in Stage 5
 background  = "#0a0806"
+# Placeholder art in image/art/ until the Event Horizon theme (Stage 5).
+# Debian's look (desktop-base) is trimmed below; "Powered by Debian" stays in
+# the corner of the wallpaper.
+look        = "org.kde.breezedark.desktop"   # dark by default
+plymouth    = "bgrt"          # boot splash: the PC maker's logo + a spinner
 
 [base]
 distribution  = "trixie"      # Debian 13
@@ -53,6 +58,7 @@ packages = [
   "plasma-pa",
   "pipewire-audio",
   "firefox-esr",
+  "plymouth-themes",          # provides the bgrt boot splash
 ]
 
 [shell]
@@ -62,13 +68,15 @@ packages = ["fish"]
 [trim]
 # Lean base: what we strip out of Debian's Plasma.
 baloo = "off"                 # "off", "filenames" or "full" file indexing
-# Purged after install if something pulled them in. The build stops if purging
-# one would take out a package we asked for above.
+# Purged after install if something pulled them in. One that can't go without
+# taking a package we asked for above is skipped, with a warning in the log.
 remove = [
   "akonadi-server",           # no Akonadi
   "kdepim-runtime",
   "calamares-settings-debian",  # Debian's installer branding; we ship our own
   "plasma-welcome",           # KDE's first-login tour; SuepOS gets its own (Stage 8)
+  "desktop-base",             # Debian's wallpaper, GRUB and boot splash theme
+  "sddm-theme-debian-breeze", # Debian's login screen background
 ]
 # Autostart entries switched off for every new user.
 autostart_off = [

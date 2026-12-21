@@ -78,7 +78,7 @@ def lb_config_args(cfg: dict) -> list[str]:
     o = cfg["os"]
     yesno = lambda v: "true" if v else "false"
     boot = [
-        "boot=live", "components", "quiet",
+        "boot=live", "components", "quiet", "splash",
         f"hostname={live['hostname']}",
         f"username={live['username']}",
         f"locales={live['locale']}",
@@ -153,6 +153,7 @@ def os_release(cfg: dict) -> str:
         "SUPPORT_URL": br["support_url"],
         "BUG_REPORT_URL": br["bug_url"],
         "ANSI_COLOR": f"38;2;{r};{g};{bl}",
+        "LOGO": o["name"].lower(),
     }
     return "".join(f'{k}="{v}"\n' for k, v in fields.items())
 
@@ -174,13 +175,15 @@ def write_includes(cfg: dict, work: Path) -> None:
     write(inc / STAGE / "issue",
           f"{o['name']} {o['version']} ({o['codename'].capitalize()}) \\n \\l\n\n")
     write(inc / STAGE / "issue.net", f"{o['name']} {o['version']}\n")
-    write(inc / "etc/default/grub.d/suepos.cfg",
-          f'# Generated from suepos.toml\nGRUB_DISTRIBUTOR="{o["name"]}"\n')
+    write_art(cfg, inc)
 
     # Plasma defaults for every user (KDE reads /etc/xdg before ~/.config).
     term = cfg["desktop"]["terminal"]
-    write(inc / "etc/xdg/kdeglobals", ini({"General": {
-        "TerminalApplication": term, "TerminalService": f"org.kde.{term}.desktop"}}))
+    look = cfg["branding"].get("look", "org.kde.breezedark.desktop")
+    general = {"TerminalApplication": term, "TerminalService": f"org.kde.{term}.desktop"}
+    if "breezedark" in look:
+        general["ColorScheme"] = "BreezeDark"
+    write(inc / "etc/xdg/kdeglobals", ini({"General": general, "KDE": {"LookAndFeelPackage": look}}))
     baloo = cfg.get("trim", {}).get("baloo", "off")
     write(inc / "etc/xdg/baloofilerc", ini({
         "Basic Settings": {"Indexing-Enabled": "false" if baloo == "off" else "true"},
@@ -209,6 +212,84 @@ def write_includes(cfg: dict, work: Path) -> None:
         }}), 0o755)
 
 
+ART = HERE / "art"
+WALLPAPER = "/usr/share/wallpapers/SuepOS/contents/images/1920x1080.png"
+LOGIN = f"/{STAGE}/art/login.png"
+GRUB_BG = f"/{STAGE}/art/grub.png"
+
+WALLPAPER_JS = """// Generated from suepos.toml. Plasma runs this once for each new user.
+desktops().forEach(function (d) {{
+  d.wallpaperPlugin = "org.kde.image";
+  d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+  d.writeConfig("Image", "file://{wallpaper}");
+}});
+"""
+
+
+def copy(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(src, dest)
+
+
+def write_art(cfg: dict, inc: Path) -> None:
+    """SuepOS artwork in place of Debian's (placeholders until Stage 5)."""
+    o = cfg["os"]
+    copy(ART / "wallpaper.png", inc / WALLPAPER.lstrip("/"))
+    write(inc / "usr/share/wallpapers/SuepOS/metadata.json",
+          '{"KPlugin": {"Id": "SuepOS", "Name": "%s", "License": "CC-BY-SA-4.0"}}\n' % o["name"])
+    copy(ART / "login.png", inc / LOGIN.lstrip("/"))
+    copy(ART / "grub.png", inc / GRUB_BG.lstrip("/"))
+    copy(HERE / "calamares/branding/logo.png", inc / f"usr/share/pixmaps/{o['name'].lower()}.png")
+
+    # Desktop wallpaper (zz- so it runs after any distro script) and lock screen.
+    write(inc / "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/zz-suepos-wallpaper.js",
+          WALLPAPER_JS.format(wallpaper=WALLPAPER))
+    write(inc / "etc/xdg/kscreenlockerrc", ini({
+        "Greeter][Wallpaper][org.kde.image][General": {"Image": f"file://{LOGIN}"}}))
+
+    # Login screen: plain Breeze with the SuepOS background.
+    write(inc / "etc/sddm.conf.d/10-suepos.conf", ini({"Theme": {"Current": "breeze"}}))
+    write(inc / "usr/share/sddm/themes/breeze/theme.conf.user", ini({"General": {
+        "type": "image", "background": LOGIN}}))
+
+    # Installed GRUB menu.
+    write(inc / "etc/default/grub.d/suepos.cfg",
+          "# Generated from suepos.toml\n"
+          f'GRUB_DISTRIBUTOR="{o["name"]}"\nGRUB_BACKGROUND="{GRUB_BG}"\n')
+
+
+SPLASH_SVG = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="480">
+<image width="640" height="480" href="data:image/png;base64,{b64}" xlink:href="data:image/png;base64,{b64}"/>
+</svg>
+"""
+
+
+def write_bootloaders(cfg: dict, work: Path) -> None:
+    """The live ISO's boot menu: live-build's own templates, with SuepOS art."""
+    src = Path("/usr/share/live/build/bootloaders")
+    if not src.is_dir():
+        print(f"! {src} not found; the live boot menu keeps live-build's look", file=sys.stderr)
+        return
+    dst = work / "config/bootloaders"
+    shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
+    name = cfg["os"]["name"]
+    png = (ART / "splash.png").read_bytes()
+    b64 = __import__("base64").b64encode(png).decode()
+    for f in dst.rglob("*"):
+        if f.is_symlink() or not f.is_file():
+            continue
+        if f.name.startswith("splash."):
+            if f.suffix == ".png":
+                f.write_bytes(png)
+            elif ".svg" in f.name:
+                f.write_text(SPLASH_SVG.format(b64=b64))
+        elif f.suffix in (".cfg", ".in", ".txt"):
+            text = f.read_text(errors="surrogateescape")
+            new = text.replace("Debian GNU/Linux", name)
+            if new != text:
+                f.write_text(new, errors="surrogateescape")
+
+
 def hook(name: str, body: str) -> str:
     return f"#!/bin/sh\n# {name}: generated from suepos.toml by image/generate.py\nset -e\n{body}"
 
@@ -217,18 +298,19 @@ TRIM = r"""
 protected="{protected}"
 remove=""
 for p in {remove}; do
-  if dpkg-query -W -f='${{Status}}' "$p" 2>/dev/null | grep -q 'install ok installed'; then
+  dpkg-query -W -f='${{Status}}' "$p" 2>/dev/null | grep -q 'install ok installed' || continue
+  # Skip one that would take a package suepos.toml asked for along with it.
+  hit=""
+  for q in $(apt-get -s purge "$p" | sed -n 's/^Purg \([^ ]*\).*/\1/p'); do
+    case " $protected " in *" $q "*) hit="$q" ;; esac
+  done
+  if [ -n "$hit" ]; then
+    echo "! Trim: keeping $p, because removing it would also remove $hit"
+  else
     remove="$remove $p"
   fi
 done
 if [ -z "$remove" ]; then echo "■ Trim: nothing to remove"; exit 0; fi
-# Refuse to purge anything suepos.toml asked for (that would gut the desktop).
-for p in $(apt-get -s purge $remove | sed -n 's/^Purg \([^ ]*\).*/\1/p'); do
-  case " $protected " in *" $p "*)
-    echo "✗ Trim: purging$remove would also remove $p, which suepos.toml installs." >&2
-    echo "  Take it out of [trim].remove." >&2; exit 1 ;;
-  esac
-done
 echo "■ Trim: purging$remove"
 apt-get purge -y $remove
 apt-get autoremove --purge -y
@@ -253,6 +335,12 @@ if grep -q '^#\?SHELL=' /etc/default/useradd; then
 else
   echo 'SHELL={shell}' >> /etc/default/useradd
 fi
+
+# Boot splash, then rebuild the live initramfs so the live boot shows it too.
+if command -v plymouth-set-default-theme >/dev/null; then
+  plymouth-set-default-theme {plymouth}
+  update-initramfs -u -k all
+fi
 """
 
 INSTALLER = r"""
@@ -271,7 +359,8 @@ def write_hooks(cfg: dict, work: Path) -> None:
             protected=" ".join(protected),
             remove=" ".join(shlex.quote(p) for p in trim["remove"]))), 0o755)
     write(d / "0510-suepos-identity.hook.chroot", hook("identity", IDENTITY.format(
-        stage=STAGE, shell=f"/usr/bin/{cfg['shell']['default']}")), 0o755)
+        stage=STAGE, shell=f"/usr/bin/{cfg['shell']['default']}",
+        plymouth=shlex.quote(cfg["branding"].get("plymouth", "bgrt")))), 0o755)
     if cfg["installer"]["enabled"]:
         write(d / "0520-suepos-installer.hook.chroot",
               hook("installer", INSTALLER.format(stage=STAGE)), 0o755)
@@ -297,6 +386,7 @@ def main() -> None:
     write_packages(cfg, work)
     write_includes(cfg, work)
     write_hooks(cfg, work)
+    write_bootloaders(cfg, work)
 
     print(image_name(cfg))
 
