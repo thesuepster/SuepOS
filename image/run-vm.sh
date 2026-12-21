@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FIRMWARE=uefi ISO=""
+FIRMWARE=uefi ISO="" CODE=""
 for a in "$@"; do
   case "$a" in
     --bios) FIRMWARE=bios ;;
