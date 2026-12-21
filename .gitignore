@@ -15,3 +15,5 @@ apt/public/
 build/
 # built ISOs
 out/
+# python bytecode
+__pycache__/
