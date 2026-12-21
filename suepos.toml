@@ -68,6 +68,7 @@ remove = [
   "akonadi-server",           # no Akonadi
   "kdepim-runtime",
   "calamares-settings-debian",  # Debian's installer branding; we ship our own
+  "plasma-welcome",           # KDE's first-login tour; SuepOS gets its own (Stage 8)
 ]
 # Autostart entries switched off for every new user.
 autostart_off = [
