@@ -1,0 +1,44 @@
+# suepos.toml: the one file that describes SuepOS.
+#
+# image/build.sh reads this and generates a live-build config from it, so the
+# image is never hand-edited. Stage 1 builds a plain Debian 13 live ISO; later
+# stages add branding, Plasma, the installer and so on, all from here.
+
+[os]
+name     = "SuepOS"
+version  = "13"
+codename = "andromeda"        # ASCII slug; display name is "Andromeda"
+edition  = "desktop"
+
+[base]
+distribution  = "trixie"      # Debian 13
+architecture  = "amd64"
+mirror        = "http://deb.debian.org/debian"
+security      = true          # trixie-security
+updates       = true          # trixie-updates
+archive_areas = ["main", "contrib", "non-free", "non-free-firmware"]
+
+[image]
+format      = "iso-hybrid"    # boots from a CD/DVD or written to a USB stick
+bootloaders = ["grub-efi", "syslinux"]   # UEFI and legacy BIOS
+publisher   = "SuepOS"
+
+[live]
+# The live session's user, host and locale (passed to live-config at boot).
+username = "suep"
+hostname = "suepos"
+locale   = "en_US.UTF-8"
+keyboard = "us"
+timezone = "UTC"
+
+[packages]
+# Extra packages installed into the image, on top of a basic Debian system.
+install = [
+  "sudo",
+  "less",
+  "nano",
+  "curl",
+  "ca-certificates",
+  "network-manager",
+  "firmware-linux-free",
+]

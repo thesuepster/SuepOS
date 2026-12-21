@@ -13,3 +13,5 @@ apt/public/
 # build output
 *.iso
 build/
+# built ISOs
+out/
