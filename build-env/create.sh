@@ -14,7 +14,7 @@ PACKAGES=(
   live-build debootstrap squashfs-tools xorriso mtools dosfstools
   grub-efi-amd64-bin grub-pc-bin isolinux syslinux-common
   # packaging and the APT repo
-  dpkg-dev devscripts debhelper reprepro gnupg rclone
+  dpkg-dev devscripts debhelper reprepro gnupg pinentry-curses rclone
   # general tools
   git curl ca-certificates python3 python3-tomli qemu-utils
 )

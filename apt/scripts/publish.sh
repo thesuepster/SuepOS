@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Export (sign) the SuepOS APT repo and upload it to R2 (served at apt.suep.org).
-# Run inside the build container or on the host; needs reprepro, gpg and rclone.
+# Run it from the host or the container: it hops into suepos-build by itself.
 #
 #   apt/scripts/publish.sh                 # export + upload
 #   apt/scripts/publish.sh --no-upload     # export only
 set -euo pipefail
+ARGS=("$@")
+. "$(dirname "$0")/_inbox.sh"; suepos_inbox reprepro gpg gpgv rclone
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="${SUEPOS_APT_STATE:-$HOME/.local/share/suepos/apt}"
 export GNUPGHOME="${SUEPOS_GNUPGHOME:-$HOME/.local/share/suepos/gnupg}"
+export GPG_TTY="$(tty 2>/dev/null || true)"
 REMOTE="${SUEPOS_R2_REMOTE:-suepos-r2:suepos-apt}"
 PUB="$STATE/public"
 
