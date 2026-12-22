@@ -21,7 +21,7 @@ jobs:
     container: debian:trixie
     steps:
       - run: apt-get update -qq && apt-get install -y -qq git ca-certificates sudo python3 lintian golang-go debhelper dpkg-dev >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Formatting and vet
         run: |
           cd spkg
@@ -29,7 +29,7 @@ jobs:
           go vet ./...
       - name: Build the package
         run: spkg/build.sh && lintian --fail-on error,warning out/debs/spkg_*.deb
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: spkg-deb, path: out/debs/, retention-days: 14 }
       - name: End-to-end tests
         run: |
@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Make room
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
       - name: Build the ISO
