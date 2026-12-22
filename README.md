@@ -21,6 +21,7 @@ Editions: **Desktop** (KDE Plasma) → **Lite** (LXQt) → **Server** (headless)
 | `image/` | Turns `suepos.toml` into a live ISO (`build.sh`) and boots or installs it in a VM (`run-vm.sh`) |
 | `image/rootfs/` | Fixed files copied into the image as-is |
 | `image/calamares/` | Installer artwork (the installer config itself is generated) |
+| `spkg/` | The SuepOS package manager: one command over APT and Flatpak |
 | `build-env/` | The Debian 13 build environment (distrobox/podman on the Tachyon) |
 | `apt/` | The SuepOS APT repository at `https://apt.suep.org`: reprepro config, public key, publish scripts |
 | `docs/` | Notes on how things are set up |

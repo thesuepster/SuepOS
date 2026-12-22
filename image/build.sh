@@ -33,6 +33,8 @@ if findmnt -no OPTIONS --target "$(dirname "$WORK")" 2>/dev/null | grep -qw node
   echo "■ Home is mounted nodev in the box; building in $WORK instead"
 fi
 
+"$REPO/spkg/build.sh"
+
 sudo mkdir -p "$WORK"
 cd "$WORK"
 
@@ -42,6 +44,8 @@ sudo rm -rf config auto
 
 echo "■ Generating the live-build config from $(basename "$TOML")"
 NAME="$(sudo python3 -B "$REPO/image/generate.py" "$TOML" "$WORK")"
+sudo mkdir -p config/packages.chroot
+sudo cp "$REPO"/out/debs/*.deb config/packages.chroot/
 sudo lb config
 
 echo "■ Building $NAME (the first build downloads ~1 GB and takes a while)"

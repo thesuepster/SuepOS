@@ -1,0 +1,7 @@
+# Go builds static binaries on purpose: one file, no library dependencies.
+spkg: statically-linked-binary [usr/bin/spkg]
+# The SuepOS suite is named after its codename.
+spkg: bad-distribution-in-changes-file *
+# Read-only: looks for leftovers in /var/lib/dpkg/updates, which no dpkg
+# command reports.
+spkg: uses-dpkg-database-directly [usr/bin/spkg]

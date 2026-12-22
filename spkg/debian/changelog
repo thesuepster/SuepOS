@@ -1,0 +1,5 @@
+spkg (3.0.0) andromeda; urgency=medium
+
+  * First release of spkg v3, rebuilt for SuepOS on top of APT and Flatpak.
+
+ -- suep <293023976+thesuepster@users.noreply.github.com>  Tue, 22 Dec 2026 22:00:00 +0000
