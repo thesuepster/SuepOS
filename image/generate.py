@@ -66,7 +66,15 @@ def load(path: Path) -> dict:
                 fail(f"missing installer.{key}")
         if inst["filesystem"] == "btrfs" and not any(sv.get("mount") == "/" for sv in inst["subvolumes"]):
             fail("installer.subvolumes needs one with mount = \"/\"")
+    if snapshots(cfg):
+        layout = {sv.get("mount"): sv.get("name") for sv in inst.get("subvolumes", [])}
+        if inst.get("filesystem") != "btrfs" or layout.get("/") != "@" or layout.get("/.snapshots") != "@snapshots":
+            fail("snapshots need installer.filesystem = \"btrfs\", with @ on / and @snapshots on /.snapshots")
     return cfg
+
+
+def snapshots(cfg: dict) -> bool:
+    return cfg["installer"]["enabled"] and cfg.get("snapshots", {}).get("enabled", False)
 
 
 def image_name(cfg: dict) -> str:
@@ -124,6 +132,8 @@ def requested_packages(cfg: dict) -> dict[str, list[str]]:
     }
     if cfg["installer"]["enabled"]:
         lists["installer"] = cfg["installer"].get("packages", [])
+    if snapshots(cfg):
+        lists["snapshots"] = cfg["snapshots"].get("packages", [])
     return lists
 
 

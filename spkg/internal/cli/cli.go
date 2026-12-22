@@ -47,6 +47,11 @@ Commands:
   update [names]       Refresh the lists and update everything, or just some
   clean                Remove dependencies nothing needs anymore
   history [id]         Show what was installed, updated and removed, and when
+  undo [number]        Take back the last change, or go back to a snapshot
+  snap                 List the snapshots made before each change
+  snap new [reason]    Make one yourself; it stays until you delete it
+  snap pin <number>    Keep one for good (unpin: let it be tidied away again)
+  snap delete <number> Delete one
   doctor               Check that package management is healthy
 
 Options:
@@ -84,9 +89,12 @@ var accepts = map[string]string{
 	"clean":   "--apt --flatpak --yes --dry-run --purge",
 	"history": "--all",
 	"doctor":  "--fix --yes",
+	"undo":    "--yes --dry-run",
+	"snap":    "--yes",
 }
 
-var aliases = map[string]string{"upgrade": "update", "uninstall": "remove", "autoremove": "clean"}
+var aliases = map[string]string{"upgrade": "update", "uninstall": "remove", "autoremove": "clean",
+	"snapshots": "snap", "rollback": "undo"}
 
 func parse(cmd string, args []string) (options, error) {
 	var o options
@@ -222,6 +230,8 @@ func (a *app) dispatch(cmd string) int {
 		return a.history()
 	case "doctor":
 		return a.doctor()
+	case "snap":
+		return a.snap()
 	}
 	if a.json && !a.yes && !a.dryRun {
 		return a.wrongUsage("--json can't ask questions. Add --yes or --dry-run")
@@ -233,6 +243,8 @@ func (a *app) dispatch(cmd string) int {
 		return a.remove()
 	case "update":
 		return a.update()
+	case "undo":
+		return a.undo()
 	}
 	return a.clean()
 }

@@ -1,5 +1,6 @@
 # Tests spkg on real Debian 13, then builds the SuepOS ISO and tests spkg
-# inside it. The .deb is attached to each run; nothing is published from here.
+# inside it, then installs that ISO on a virtual disk with the real installer and
+# tests snapshots and undo there. The .deb is attached to each run; nothing is published from here.
 name: spkg
 on:
   push:
@@ -43,7 +44,7 @@ jobs:
     name: Clean SuepOS VM
     needs: debian
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - name: Make room
@@ -59,6 +60,16 @@ jobs:
           ls -lh out
       - name: Test spkg in it
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 xorriso >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf xorriso >/dev/null
           sudo chmod 666 /dev/kvm
           image/test-vm.sh
+      - name: Install it and test undo
+        run: SUEPOS_SHOTS="$PWD/out/shots" image/test-install.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: installer-screenshots, path: out/shots/, retention-days: 14, if-no-files-found: ignore }
+      - name: Screenshots in the log (temporary)
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          for f in out/shots/*.png; do echo "SHOT $(basename $f) $(convert "$f" -resize 640x -colorspace Gray -quality 35 jpg:- | base64 -w0)"; done

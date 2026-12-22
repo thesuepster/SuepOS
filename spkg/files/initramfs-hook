@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starting from a snapshot needs overlayfs in the initramfs.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules overlay

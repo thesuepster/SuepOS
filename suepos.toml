@@ -90,12 +90,14 @@ filesystem  = "btrfs"
 swap        = "none"          # "none" or "small" (a swap partition)
 min_disk_gb = 20
 min_ram_gb  = 2
-# btrfs subvolumes. Logs and cache stay out of root snapshots (Stage 4).
+# btrfs subvolumes. Snapshots cover @ only: logs and cache stay out of them, and
+# an undo leaves /home alone. spkg relies on the names @ and @snapshots.
 subvolumes = [
   { name = "@",      mount = "/" },
   { name = "@home",  mount = "/home" },
   { name = "@log",   mount = "/var/log" },
   { name = "@cache", mount = "/var/cache" },
+  { name = "@snapshots", mount = "/.snapshots" },   # next to @, so an undo can replace @
 ]
 mount_options = ["noatime", "compress=zstd:1"]
 groups = ["sudo", "cdrom", "audio", "dip", "video", "plugdev", "users", "netdev"]
@@ -108,6 +110,13 @@ packages = [
   "grub-efi-amd64",           # UEFI installs work offline
   "grub-pc-bin",              # BIOS installs fetch grub-pc during install
 ]
+
+[snapshots]
+# One snapshot before every change, made by spkg through snapper. The installer
+# turns them on; the live session has none. The rules (keep 10, one weekly, and
+# pinned ones) are in spkg/internal/snap.
+enabled  = true
+packages = ["snapper"]
 
 [flatpak]
 # System-wide remotes. spkg searches these next to APT.

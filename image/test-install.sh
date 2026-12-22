@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Install the newest ISO onto a virtual disk with the real installer, clicking
+# through it like a person would, then start the installed system and test
+# snapshots and `spkg undo` on it, restarts included. Nothing is kept.
+#
+#     image/test-install.sh [path/to.iso]
+#
+# SUEPOS_SHOTS=dir keeps screenshots of the installer.
+# Needs QEMU with KVM, UEFI firmware (Debian/Ubuntu package: ovmf), and xorriso.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/image/vm-lib.sh"
+ISO="${1:-$(newest_iso "$REPO")}"
+[[ -f "$ISO" ]] || { echo "✗ No ISO found. Build one with image/build.sh" >&2; exit 1; }
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+SHOTS="${SUEPOS_SHOTS:-$TMP/shots}"; mkdir -p "$SHOTS"
+
+CODE="" VARS=""
+for d in /usr/share/OVMF:OVMF_CODE_4M.fd:OVMF_VARS_4M.fd /usr/share/qemu:ovmf-x86_64-4m-code.bin:ovmf-x86_64-4m-vars.bin; do
+  IFS=: read -r dir c v <<< "$d"
+  [[ -f "$dir/$c" ]] && { CODE="$dir/$c" VARS="$dir/$v"; break; }
+done
+[[ -n "$CODE" ]] || { echo "✗ No UEFI firmware found" >&2; exit 1; }
+cp "$VARS" "$TMP/vars.fd"
+
+mkdir "$TMP/cd"
+cp "$REPO/spkg/test/undo.sh" "$REPO/spkg/test/fixture-repo.sh" "$TMP/cd/"
+cat > "$TMP/cd/install.sh" <<'EOF'
+#!/bin/bash
+# Runs as root in the live session.
+LOG=/root/.cache/calamares/session.log
+finish() { echo "INSTALL-EXIT=$1"; sync; sleep 1; systemctl poweroff --force; exit; }
+trouble() { shot trouble; echo "✗ $1"; tail -60 "$LOG" 2>/dev/null; finish 1; }
+nm-online -q -t 90 || { echo "✗ No network in the VM"; finish 1; }
+apt-get update -qq >/dev/null 2>&1
+apt-get install -y -qq --no-install-recommends xvfb xdotool openbox imagemagick x11-utils >/dev/null 2>&1 || { echo "✗ Can't get the tools for driving the installer"; finish 1; }
+mkdir -p /run/shots; mount -t 9p -o trans=virtio,version=9p2000.L shots /run/shots
+export DISPLAY=:99 QT_QPA_PLATFORM=xcb LC_ALL=en_US.UTF-8
+Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 2
+openbox >/dev/null 2>&1 &
+shot() { import -window root "/run/shots/$(date +%H%M%S)-$1.png" 2>/dev/null; echo "  · $1"; }
+key() { xdotool key --clearmodifiers "$@"; sleep "${PAUSE:-2}"; }
+type() { xdotool type --delay 60 "$1"; sleep 1; }
+
+calamares -d >/run/calamares.out 2>&1 &
+for _ in $(seq 60); do xdotool search --onlyvisible --class calamares >/dev/null 2>&1 && break; sleep 1; done
+sleep 15 # it checks the disk, memory and network first
+shot welcome;   key alt+n
+sleep 3; shot location;  key alt+n
+shot keyboard;  key alt+n
+sleep 5; shot disk;      key alt+n
+sleep 2; shot user-empty
+type "Suep Tester"; key Tab     # name; the login name follows from it
+key ctrl+a; type "tester"; key Tab
+key ctrl+a; type "suepos-test"; key Tab
+type "correct horse 42"; key Tab; type "correct horse 42"
+sleep 2; shot user;      key alt+n
+sleep 2; shot summary;   key alt+i
+shot confirm;   key alt+i
+for i in $(seq 240); do
+  sleep 5
+  mount | grep -q ' /tmp/calamares-root' && SEEN=1
+  [ -n "${SEEN:-}" ] && ! mount | grep -q ' /tmp/calamares-root' && break
+  [ $((i % 12)) = 0 ] && shot "installing-$i"
+  pgrep -x calamares >/dev/null || trouble "The installer quit"
+  [ "$i" = 24 ] && [ -z "${SEEN:-}" ] && trouble "The installer didn't start installing"
+  [ "$i" = 240 ] && trouble "The installer didn't finish in 20 minutes"
+done
+sleep 5; shot finished
+grep -i -E 'ERROR|failed' "$LOG" | tail -20
+DISK="$(lsblk -pnro NAME,FSTYPE | awk '$2=="btrfs"{print $1; exit}')"
+mount "$DISK" -o subvol=@ /mnt || trouble "There is no installed system"
+cat /mnt/etc/fstab; ls /mnt/boot
+finish 0
+EOF
+cat > "$TMP/cd/installed.sh" <<'EOF'
+#!/bin/bash
+# Runs as root at every start of the installed system.
+cat > /etc/polkit-1/rules.d/00-spkg-test.rules <<R
+polkit.addRule(function(a, s) { if (a.id.indexOf("org.freedesktop.Flatpak.") == 0 && s.user == "$(id -nu 1000)") return "yes"; });
+R
+nm-online -q -t 60 && ONLINE=--online
+exec bash "$(dirname "$0")/undo.sh" ${ONLINE:-}
+EOF
+test_cd "$TMP/cd" "$TMP/test.iso"
+live_kernel "$ISO" "$TMP"
+truncate -s 40G "$TMP/disk.img"
+
+vm() { # vm <minutes> <log> <qemu options...>
+  local minutes="$1" log="$2"; shift 2
+  timeout "${minutes}m" qemu-system-x86_64 \
+    -enable-kvm -cpu host -smp "$(nproc)" -m "${SUEPOS_TEST_RAM:-8G}" -machine q35 \
+    -display none -vga virtio -monitor none -nic user,model=virtio-net-pci \
+    -drive "if=pflash,format=raw,readonly=on,file=$CODE" -drive "if=pflash,format=raw,file=$TMP/vars.fd" \
+    -drive "if=none,id=hd,format=raw,file=$TMP/disk.img,cache=unsafe,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=1 \
+    -drive "file=$TMP/test.iso,media=cdrom,readonly=on" \
+    "${UNIT_ARGS[@]}" "$@" -serial stdio < /dev/null | tee "$log" || echo "✗ The VM didn't finish"
+}
+
+echo "■ Installing $(basename "$ISO") on an empty disk"
+test_unit install.sh
+vm 35 "$TMP/install.log" -no-reboot -drive "file=$ISO,media=cdrom,readonly=on" "${KERNEL_ARGS[@]}" \
+  -virtfs "local,path=$SHOTS,mount_tag=shots,security_model=none"
+grep -q 'INSTALL-EXIT=0' "$TMP/install.log" || { echo "✗ The installation failed"; exit 1; }
+
+echo "■ Starting the installed system and testing snapshots on it"
+test_unit installed.sh
+vm 30 "$TMP/undo.log"
+grep -q 'UNDO-TEST-EXIT=0' "$TMP/undo.log" && echo "■ spkg undo works on an installed SuepOS" || { echo "✗ The undo tests failed"; exit 1; }

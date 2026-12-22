@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly snapshot
+Documentation=man:spkg(1)
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

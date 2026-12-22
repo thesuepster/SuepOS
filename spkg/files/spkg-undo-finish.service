@@ -1,0 +1,17 @@
+[Unit]
+Description=Finish undoing a change
+Documentation=man:spkg(1)
+DefaultDependencies=no
+ConditionPathExists=/var/lib/spkg/finish-undo
+ConditionKernelCommandLine=!spkg.snapshot
+RequiresMountsFor=/.snapshots
+After=local-fs.target
+Before=systemd-tmpfiles-setup.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/spkg/snapshot finish
+
+[Install]
+WantedBy=sysinit.target

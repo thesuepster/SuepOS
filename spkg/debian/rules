@@ -12,6 +12,7 @@ export GOCACHE = $(CURDIR)/debian/go-cache
 
 override_dh_auto_build:
 	go build -ldflags "-s -w -X github.com/thesuepster/SuepOS/spkg/internal/cli.Version=$(DEB_VERSION)" -o debian/build/spkg ./cmd/spkg
+	go build -ldflags "-s -w" -o debian/build/snapshot ./cmd/snapshot
 
 override_dh_auto_test:
 	go test ./...
@@ -20,9 +21,22 @@ override_dh_auto_install:
 	install -D -m 755 debian/build/spkg debian/spkg/usr/bin/spkg
 	install -D -m 644 completions/spkg.fish debian/spkg/usr/share/fish/vendor_completions.d/spkg.fish
 	install -D -m 644 completions/spkg.bash debian/spkg/usr/share/bash-completion/completions/spkg
+	install -D -m 755 debian/build/snapshot debian/spkg/usr/libexec/spkg/snapshot
+	install -D -m 755 files/snapshot-prompt debian/spkg/usr/libexec/spkg/snapshot-prompt
+	install -D -m 644 files/apt.conf debian/spkg/etc/apt/apt.conf.d/80spkg-snapshots
+	install -D -m 440 files/sudoers debian/spkg/etc/sudoers.d/spkg
+	install -D -m 755 files/42_spkg-snapshots debian/spkg/etc/grub.d/42_spkg-snapshots
+	install -D -m 755 files/initramfs-hook debian/spkg/usr/share/initramfs-tools/hooks/spkg-snapshot
+	install -D -m 755 files/initramfs-bottom debian/spkg/usr/share/initramfs-tools/scripts/init-bottom/spkg-snapshot
+	install -D -m 644 files/spkg-snapshot-prompt.desktop debian/spkg/etc/xdg/autostart/spkg-snapshot-prompt.desktop
+	install -D -m 644 -t debian/spkg/usr/lib/systemd/system files/*.service files/*.timer
 
 override_dh_installman:
 	dh_installman man/spkg.1
 
 override_dh_auto_clean:
 	rm -rf debian/build debian/go-cache
+
+# Nothing to run at install time; the timer starts with the next boot.
+override_dh_installsystemd:
+	dh_installsystemd --no-start --no-stop-on-upgrade

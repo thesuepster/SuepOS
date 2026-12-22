@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: spkg
 Architecture: amd64
 Depends: apt (>= 3.0), sudo | pkexec, ca-certificates, ${misc:Depends}
-Recommends: flatpak
+Recommends: flatpak, snapper, btrfs-progs
 Suggests: pkexec
 Description: SuepOS package manager for APT and Flatpak
  spkg is one interface over APT and Flatpak, which stay the real engines.
@@ -19,3 +19,6 @@ Description: SuepOS package manager for APT and Flatpak
  .
  It runs as a normal user and asks for a password only for the APT step
  that needs it. Flatpaks are always installed system-wide.
+ .
+ On SuepOS it also makes a btrfs snapshot before every change, using snapper.
+ "spkg undo" goes back to one, and the boot menu can start from one.
