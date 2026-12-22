@@ -1,0 +1,64 @@
+# Tests spkg on real Debian 13, then builds the SuepOS ISO and tests spkg
+# inside it. The .deb is attached to each run; nothing is published from here.
+name: spkg
+on:
+  push:
+    branches: [main]
+    paths: ["spkg/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
+  pull_request:
+    paths: ["spkg/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: spkg-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debian:
+    name: Debian 13
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git ca-certificates sudo python3 lintian golang-go debhelper dpkg-dev >/dev/null
+      - uses: actions/checkout@v7
+      - name: Formatting and vet
+        run: |
+          cd spkg
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+      - name: Build the package
+        run: spkg/build.sh && lintian --fail-on error,warning out/debs/spkg_*.deb
+      - uses: actions/upload-artifact@v7
+        with: { name: spkg-deb, path: out/debs/, retention-days: 14 }
+      - name: End-to-end tests
+        run: |
+          apt-get install -y -qq ./out/debs/spkg_*.deb >/dev/null
+          useradd -m -s /bin/bash tester
+          echo 'tester ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+          cp -r spkg/test /tmp/test && chmod -R a+rX /tmp/test
+          runuser -l tester -c /tmp/test/e2e.sh
+
+  suepos:
+    name: Clean SuepOS VM
+    needs: debian
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /
+      - name: Build the ISO
+        run: |
+          PKGS="$(bash -c 'source <(sed -n "/^PACKAGES=(/,/^)/p" build-env/create.sh); echo "${PACKAGES[*]}"')"
+          docker run --rm --privileged -v "$PWD:/repo" -e SUEPOS_WORK=/work -v /mnt/work:/work debian:trixie bash -euc "
+            touch /run/.containerenv
+            apt-get update -qq && apt-get install -y -qq sudo $PKGS >/dev/null
+            git config --global --add safe.directory /repo
+            /repo/image/build.sh" 2>&1 | tail -n 400
+          ls -lh out
+      - name: Test spkg in it
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 xorriso >/dev/null
+          sudo chmod 666 /dev/kvm
+          image/test-vm.sh

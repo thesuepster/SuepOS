@@ -2,8 +2,13 @@
 # Build, sign and upload the SuepOS APT repo (served at https://apt.suep.org).
 # Run it on the Tachyon HOST (not inside the 📦 container):
 #
+#   spkg/build.sh                          # first: build the packages
 #   apt/scripts/publish.sh                 # build + sign + upload
 #   apt/scripts/publish.sh --no-upload     # build + sign only
+#
+# Every .deb in out/debs/ goes in. To publish a change to a package, raise its
+# version first (spkg/debian/changelog): a version that was published once is
+# never replaced.
 #
 # reprepro and rclone run inside the suepos-build container; signing runs on the
 # host with your normal gpg keyring, where the signing subkey lives.
@@ -25,7 +30,18 @@ box() { distrobox enter --root "$BOX" -- "$@"; }
 
 echo "■ 1/4 Building the package lists (reprepro, in $BOX)"
 mkdir -p "$STATE" "$PUB"
-box reprepro --basedir "$STATE" --confdir "$REPO/apt/conf" --outdir "$PUB" export
+rp() { box reprepro --basedir "$STATE" --confdir "$REPO/apt/conf" --outdir "$PUB" "$@"; }
+shopt -s nullglob
+for deb in "$REPO"/out/debs/*.deb; do
+  IFS=_ read -r name version _ <<< "$(basename "$deb" .deb)"
+  if rp list andromeda "$name" | awk '{print $NF}' | grep -qxF "$version"; then
+    echo "  $name $version is already in the repo"
+  else
+    rp --export=never includedeb andromeda "$deb"
+    echo "  added $name $version"
+  fi
+done
+rp export
 
 echo "■ 2/4 Signing with your key (gpg may ask for your passphrase, possibly in a pop-up window)"
 export GPG_TTY="$(tty 2>/dev/null || true)"

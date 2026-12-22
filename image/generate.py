@@ -13,7 +13,8 @@ What ends up in the image:
                           Plasma defaults, Calamares config staged in
                           /usr/share/suepos)
   config/hooks/normal/    scripts run inside the image after packages are in:
-                          trim, identity and shell, installer
+                          trim, identity and shell, Flatpak remotes, installer
+  config/packages.chroot/ SuepOS's own .debs, copied in by build.sh
 """
 import shlex
 import shutil
@@ -117,6 +118,7 @@ def requested_packages(cfg: dict) -> dict[str, list[str]]:
     """Package lists by name; each becomes one live-build package list."""
     lists = {
         "base": cfg.get("packages", {}).get("install", []),
+        "own": cfg.get("packages", {}).get("own", []),
         "desktop": cfg["desktop"]["packages"],
         "shell": cfg["shell"].get("packages", [cfg["shell"]["default"]]),
     }
@@ -177,6 +179,10 @@ def write_includes(cfg: dict, work: Path) -> None:
     write(inc / STAGE / "issue.net", f"{o['name']} {o['version']}\n")
     write_art(cfg, inc)
 
+    # The SuepOS APT repo, so installed systems get spkg updates.
+    copy(APT / "suepos.sources", inc / "etc/apt/sources.list.d/suepos.sources")
+    copy(APT / "keys/suepos-archive-keyring.gpg", inc / "usr/share/keyrings/suepos-archive-keyring.gpg")
+
     # Plasma defaults for every user (KDE reads /etc/xdg before ~/.config).
     term = cfg["desktop"]["terminal"]
     look = cfg["branding"].get("look", "org.kde.breezedark.desktop")
@@ -213,6 +219,7 @@ def write_includes(cfg: dict, work: Path) -> None:
 
 
 ART = HERE / "art"
+APT = HERE.parent / "apt"
 WALLPAPER = "/usr/share/wallpapers/SuepOS/contents/images/1920x1080.png"
 LOGIN = f"/{STAGE}/art/login.png"
 GRUB_BG = f"/{STAGE}/art/grub.png"
@@ -350,6 +357,17 @@ systemctl enable suepos-live-session.service
 """
 
 
+FLATPAK = r"""
+# Needs the internet: the remote's signing key comes with the .flatpakrepo.
+for try in 1 2 3; do
+  flatpak remote-add --system --if-not-exists {name} {url} && exit 0
+  sleep 5
+done
+echo "! Couldn't set up the Flatpak remote {name}" >&2
+exit 1
+"""
+
+
 def write_hooks(cfg: dict, work: Path) -> None:
     d = work / "config/hooks/normal"
     trim = cfg.get("trim", {})
@@ -361,6 +379,9 @@ def write_hooks(cfg: dict, work: Path) -> None:
     write(d / "0510-suepos-identity.hook.chroot", hook("identity", IDENTITY.format(
         stage=STAGE, shell=f"/usr/bin/{cfg['shell']['default']}",
         plymouth=shlex.quote(cfg["branding"].get("plymouth", "bgrt")))), 0o755)
+    for i, r in enumerate(cfg.get("flatpak", {}).get("remotes", [])):
+        write(d / f"0515-suepos-flatpak-{i}.hook.chroot", hook("flatpak", FLATPAK.format(
+            name=shlex.quote(r["name"]), url=shlex.quote(r["url"]))), 0o755)
     if cfg["installer"]["enabled"]:
         write(d / "0520-suepos-installer.hook.chroot",
               hook("installer", INSTALLER.format(stage=STAGE)), 0o755)

@@ -1,0 +1,132 @@
+.TH SPKG 1 "December 2026" "SuepOS" "User Commands"
+.SH NAME
+spkg \- one package manager for SuepOS, over APT and Flatpak
+.SH SYNOPSIS
+.B spkg
+.I command
+.RI [ options ]
+.RI [ names ]
+.SH DESCRIPTION
+.B spkg
+searches, installs, updates and removes packages from APT and Flatpak.
+Both stay the real engines; spkg coordinates them, previews every change and
+keeps a history.
+.PP
+Run it as your normal user. When a step needs more rights, only that step asks
+for your password. Flatpaks are always system-wide.
+.PP
+When a name exists in both sources, the native Debian package wins. Write
+.BI flatpak: name
+or
+.BI apt: name
+to choose.
+.SH COMMANDS
+.TP
+.BI search " words"
+Find packages in every source. \(OK marks installed ones, \(ua ones with an
+update.
+.TP
+.BI info " name"
+Show everything about a package.
+.TP
+.BI install " names"
+Install packages.
+.TP
+.BI remove " names"
+Remove packages. Config files stay unless
+.B \-\-purge
+is given.
+.TP
+.BR update " [\fInames\fR]"
+Refresh the package lists, then update everything or just the named packages.
+Updates that must remove a package are shown separately and need their own yes.
+.TP
+.B clean
+Remove dependencies and Flatpak runtimes nothing needs anymore.
+.TP
+.BR history " [\fIid\fR]"
+Show what was installed, updated and removed, and when. Changes made outside
+spkg are included and labeled.
+.TP
+.B doctor
+Check repos, locks, broken or held packages, Flatpak remotes and disk space.
+.SH OPTIONS
+.TP
+.BR \-\-apt ", " \-\-flatpak
+Use only this source.
+.TP
+.BR \-y ", " \-\-yes
+Don't ask. This never agrees to removing something you didn't name.
+.TP
+.B \-\-allow\-removals
+With
+.BR \-\-yes ,
+accept such removals too.
+.TP
+.BR \-n ", " \-\-dry\-run
+Show what would happen and stop.
+.TP
+.B \-\-purge
+With
+.B remove
+and
+.BR clean ,
+delete config files too. For Flatpaks, delete the app's data in ~/.var/app.
+.TP
+.B \-\-full
+With
+.BR update ,
+include updates that must remove packages.
+.TP
+.B \-\-all
+With
+.B search
+and
+.BR history ,
+show everything.
+.TP
+.B \-\-fix
+With
+.BR doctor ,
+repair what can be repaired.
+.TP
+.B \-\-json
+Print JSON on standard output for scripts. Everything meant for people goes to
+standard error.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+Something failed, or nothing was found.
+.TP
+.B 2
+Wrong usage.
+.TP
+.B 3
+You said no; nothing was changed.
+.TP
+.B 130
+Interrupted.
+.SH ENVIRONMENT
+.TP
+.B SPKG_ELEVATE
+.B sudo
+or
+.BR pkexec :
+how the APT step gets root. By default sudo in a terminal and pkexec when a
+graphical app runs spkg.
+.TP
+.B NO_COLOR
+Turn colors off.
+.SH FILES
+.TP
+.I ~/.local/state/spkg/history.jsonl
+Your transaction history.
+.TP
+.I /var/log/apt/history.log
+APT's log, read for changes made outside spkg.
+.SH SEE ALSO
+.BR apt-get (8),
+.BR flatpak (1)

@@ -1,0 +1,21 @@
+Source: spkg
+Section: admin
+Priority: optional
+Maintainer: suep <293023976+thesuepster@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), golang-go (>= 2:1.24~)
+Standards-Version: 4.7.2
+Homepage: https://github.com/thesuepster/SuepOS
+Rules-Requires-Root: no
+
+Package: spkg
+Architecture: amd64
+Depends: apt (>= 3.0), sudo | pkexec, ca-certificates, ${misc:Depends}
+Recommends: flatpak
+Suggests: pkexec
+Description: SuepOS package manager for APT and Flatpak
+ spkg is one interface over APT and Flatpak, which stay the real engines.
+ It searches both at once, previews every change, never removes anything
+ without saying so, keeps a history, and can check and repair itself.
+ .
+ It runs as a normal user and asks for a password only for the APT step
+ that needs it. Flatpaks are always installed system-wide.

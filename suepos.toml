@@ -58,6 +58,7 @@ packages = [
   "plasma-pa",
   "pipewire-audio",
   "firefox-esr",
+  "flatpak",
   "plymouth-themes",          # provides the bgrt boot splash
 ]
 
@@ -108,7 +109,16 @@ packages = [
   "grub-pc-bin",              # BIOS installs fetch grub-pc during install
 ]
 
+[flatpak]
+# System-wide remotes. spkg searches these next to APT.
+remotes = [
+  { name = "flathub", url = "https://dl.flathub.org/repo/flathub.flatpakrepo" },
+]
+
 [packages]
+# SuepOS's own packages, built from this repo by image/build.sh. Installed
+# systems get updates for them from apt.suep.org.
+own = ["spkg"]
 # Extra packages installed into the image, on top of a basic Debian system.
 install = [
   "sudo",
