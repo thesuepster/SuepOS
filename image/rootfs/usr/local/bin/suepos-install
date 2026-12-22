@@ -1,0 +1,6 @@
+#!/bin/sh
+# Start the Calamares installer as root from the live session. The live user
+# has passwordless sudo (live-config), and root may draw on the user's screen.
+command -v xhost >/dev/null && [ -n "${DISPLAY:-}" ] && xhost +si:localuser:root >/dev/null 2>&1
+exec sudo --preserve-env=DISPLAY,XAUTHORITY,WAYLAND_DISPLAY,XDG_RUNTIME_DIR,XDG_SESSION_TYPE,QT_QPA_PLATFORM \
+  calamares "$@"

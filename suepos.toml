@@ -1,14 +1,27 @@
 # suepos.toml: the one file that describes SuepOS.
 #
 # image/build.sh reads this and generates a live-build config from it, so the
-# image is never hand-edited. Stage 1 builds a plain Debian 13 live ISO; later
-# stages add branding, Plasma, the installer and so on, all from here.
+# image is never hand-edited. Stage 2 adds the SuepOS identity, KDE Plasma,
+# fish, Konsole, a trimmed base and the Calamares installer with btrfs.
 
 [os]
 name     = "SuepOS"
 version  = "13"
 codename = "andromeda"        # ASCII slug; display name is "Andromeda"
 edition  = "desktop"
+
+[branding]
+# Written into /etc/os-release, /etc/issue, GRUB and the installer.
+home_url    = "https://suep.org/"
+support_url = "https://github.com/thesuepster/SuepOS"
+bug_url     = "https://github.com/thesuepster/SuepOS/issues"
+accent      = "#ffb000"       # amber phosphor; the full theme comes in Stage 5
+background  = "#0a0806"
+# Placeholder art in image/art/ until the Event Horizon theme (Stage 5).
+# Debian's look (desktop-base) is trimmed below; "Powered by Debian" stays in
+# the corner of the wallpaper.
+look        = "org.kde.breezedark.desktop"   # dark by default
+plymouth    = "bgrt"          # boot splash: the PC maker's logo + a spinner
 
 [base]
 distribution  = "trixie"      # Debian 13
@@ -31,6 +44,70 @@ locale   = "en_US.UTF-8"
 keyboard = "us"
 timezone = "UTC"
 
+[desktop]
+environment = "plasma"
+terminal    = "konsole"       # default terminal app in Plasma
+packages = [
+  "kde-plasma-desktop",       # Plasma itself (lighter than kde-standard/kde-full)
+  "sddm",
+  "konsole",
+  "dolphin",
+  "kate",
+  "ark",
+  "plasma-nm",
+  "plasma-pa",
+  "pipewire-audio",
+  "firefox-esr",
+  "plymouth-themes",          # provides the bgrt boot splash
+]
+
+[shell]
+default  = "fish"             # login shell for new users (root keeps bash)
+packages = ["fish"]
+
+[trim]
+# Lean base: what we strip out of Debian's Plasma.
+baloo = "off"                 # "off", "filenames" or "full" file indexing
+# Purged after install if something pulled them in. One that can't go without
+# taking a package we asked for above is skipped, with a warning in the log.
+remove = [
+  "akonadi-server",           # no Akonadi
+  "kdepim-runtime",
+  "calamares-settings-debian",  # Debian's installer branding; we ship our own
+  "plasma-welcome",           # KDE's first-login tour; SuepOS gets its own (Stage 8)
+  "desktop-base",             # Debian's wallpaper, GRUB and boot splash theme
+  "sddm-theme-debian-breeze", # Debian's login screen background
+]
+# Autostart entries switched off for every new user.
+autostart_off = [
+  "org.kde.discover.notifier",  # spkg replaces Discover's update checker
+]
+
+[installer]
+enabled     = true
+filesystem  = "btrfs"
+swap        = "none"          # "none" or "small" (a swap partition)
+min_disk_gb = 20
+min_ram_gb  = 2
+# btrfs subvolumes. Logs and cache stay out of root snapshots (Stage 4).
+subvolumes = [
+  { name = "@",      mount = "/" },
+  { name = "@home",  mount = "/home" },
+  { name = "@log",   mount = "/var/log" },
+  { name = "@cache", mount = "/var/cache" },
+]
+mount_options = ["noatime", "compress=zstd:1"]
+groups = ["sudo", "cdrom", "audio", "dip", "video", "plugdev", "users", "netdev"]
+packages = [
+  "calamares",
+  "rsync",                    # Calamares copies the system with rsync
+  "btrfs-progs",
+  "dosfstools",
+  "efibootmgr",
+  "grub-efi-amd64",           # UEFI installs work offline
+  "grub-pc-bin",              # BIOS installs fetch grub-pc during install
+]
+
 [packages]
 # Extra packages installed into the image, on top of a basic Debian system.
 install = [
@@ -41,4 +118,5 @@ install = [
   "ca-certificates",
   "network-manager",
   "firmware-linux-free",
+  "locales",
 ]

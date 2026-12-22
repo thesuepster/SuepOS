@@ -41,7 +41,7 @@ echo "■ Cleaning the previous build (the package cache is kept)"
 sudo rm -rf config auto
 
 echo "■ Generating the live-build config from $(basename "$TOML")"
-NAME="$(sudo python3 "$REPO/image/generate.py" "$TOML" "$WORK")"
+NAME="$(sudo python3 -B "$REPO/image/generate.py" "$TOML" "$WORK")"
 sudo lb config
 
 echo "■ Building $NAME (the first build downloads ~1 GB and takes a while)"
@@ -54,6 +54,11 @@ mkdir -p "$REPO/out"
 cp "$ISO" "$REPO/out/$NAME-amd64.iso"
 sudo chown "$(id -u):$(id -g)" "$REPO/out/$NAME-amd64.iso"
 ( cd "$REPO/out" && sha256sum "$NAME-amd64.iso" > "$NAME-amd64.iso.sha256" )
+# The list of every package in the image, handy for trimming.
+PKGS="$(ls -t "$WORK"/"$NAME"*.packages 2>/dev/null | head -n1 || true)"
+[[ -n "$PKGS" ]] && cp "$PKGS" "$REPO/out/$NAME-amd64.packages" && sudo chown "$(id -u):$(id -g)" "$REPO/out/$NAME-amd64.packages"
 echo
 echo "■ Done: out/$NAME-amd64.iso ($(du -h "$REPO/out/$NAME-amd64.iso" | cut -f1))"
-echo "  Boot it with: image/run-vm.sh"
+[[ -f "$REPO/out/$NAME-amd64.packages" ]] && echo "  $(wc -l < "$REPO/out/$NAME-amd64.packages") packages, listed in out/$NAME-amd64.packages"
+echo "  Try it live:      image/run-vm.sh"
+echo "  Install it:       image/run-vm.sh --install"

@@ -1,0 +1,15 @@
+# Live session only: log the live user into Plasma and put the installer on
+# their desktop. Does nothing on an installed system (no boot=live), and the
+# installer deletes it from the target anyway.
+[Unit]
+Description=SuepOS live session setup
+ConditionKernelCommandLine=boot=live
+After=live-config.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/suepos-live-session
+
+[Install]
+WantedBy=graphical.target
