@@ -49,7 +49,7 @@ initrd_has() { lsinitramfs "/boot/initrd.img-$(uname -r)" | grep "$1" >/dev/null
 boot_is() { # boot_is <mode>
   is "login screen is $1" "$(sed -n 's/^mode=//p' /etc/suepos/login.conf)" "$1"
   is "boot splash is $1" "$(plymouth-set-default-theme)" "suepos-$1"
-  t  "and packed into the boot files" initrd_has "themes/suepos-$1/suepos-$1.script"
+  t  "and packed into the boot files" initrd_has "themes/suepos-$1/suepos.script"
   t  "boot menu is $1" grep -q "themes/suepos-$1/theme.txt" /boot/grub/grub.cfg
 }
 login_up() {
