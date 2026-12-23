@@ -1,13 +1,13 @@
-# Tests spkg on real Debian 13, then builds the SuepOS ISO and tests spkg
-# inside it, then installs that ISO on a virtual disk with the real installer and
-# tests snapshots and undo there. The .deb is attached to each run; nothing is published from here.
+# Tests spkg on real Debian 13 and builds the theme, then builds the SuepOS ISO and
+# tests spkg inside it, then installs that ISO on a virtual disk with the real
+# installer and tests the theme, snapshots and undo there. The .debs are attached to each run; nothing is published from here.
 name: spkg
 on:
   push:
     branches: [main]
-    paths: ["spkg/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
+    paths: ["spkg/**", "theme/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
   pull_request:
-    paths: ["spkg/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
+    paths: ["spkg/**", "theme/**", "image/**", "suepos.toml", ".github/workflows/spkg.yml"]
 permissions:
   contents: read
 concurrency:
@@ -40,9 +40,26 @@ jobs:
           cp -r spkg/test /tmp/test && chmod -R a+rX /tmp/test
           runuser -l tester -c /tmp/test/e2e.sh
 
+  theme:
+    name: Theme package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git ca-certificates sudo python3 lintian shellcheck fish >/dev/null
+      - uses: actions/checkout@v7
+      - name: Scripts
+        run: |
+          shellcheck -S warning theme/files/bin/* theme/build.sh theme/test/theme.sh
+          fish --no-execute theme/files/fish/*.fish
+      - name: Build the package
+        run: theme/build.sh && lintian --fail-on error,warning out/debs/suepos-theme_*.deb
+      - uses: actions/upload-artifact@v7
+        with: { name: theme-deb, path: out/debs/, retention-days: 14 }
+
   suepos:
     name: Clean SuepOS VM
-    needs: debian
+    needs: [debian, theme]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -63,8 +80,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf xorriso >/dev/null
           sudo chmod 666 /dev/kvm
           image/test-vm.sh
-      - name: Install it and test undo
+      - name: Look at its boot menus
+        run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-bootmenu.sh
+      - name: Install it, test the theme and undo
+        if: ${{ !cancelled() }}
         run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-install.sh
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: installer-screenshots, path: "${{ runner.temp }}/shots/", retention-days: 14, if-no-files-found: ignore }
+        with: { name: screenshots, path: "${{ runner.temp }}/shots/", retention-days: 14, if-no-files-found: ignore }

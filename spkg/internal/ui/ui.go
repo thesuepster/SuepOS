@@ -1,5 +1,5 @@
 // Package ui draws spkg's terminal output: ■ headers and box-drawn panels in
-// amber, plain text when the output isn't a terminal.
+// the phosphor color, plain text when the output isn't a terminal.
 package ui
 
 import (
@@ -17,13 +17,43 @@ import (
 type Style string
 
 const (
-	Amber  Style = "38;2;255;176;0"
 	Bright Style = "1"
-	Dim    Style = "38;2;150;125;85"
 	Good   Style = "38;2;140;200;110"
 	Bad    Style = "38;2;255;95;70"
-	Title  Style = "1;38;2;255;176;0"
 )
+
+// These follow `suep phosphor`, and are amber without it.
+var (
+	Accent Style = "38;2;255;176;0"
+	Dim    Style = "38;2;150;125;85"
+	Title  Style = "1;" + Accent
+)
+
+const paletteFile = "/etc/suepos/palette"
+
+func init() {
+	if b, err := os.ReadFile(paletteFile); err == nil {
+		usePalette(string(b))
+	}
+}
+
+// usePalette takes the colors from a SuepOS palette: lines like accent=#ffb000.
+func usePalette(text string) {
+	for line := range strings.Lines(text) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		var r, g, b uint8
+		if n, _ := fmt.Sscanf(value, "#%02x%02x%02x", &r, &g, &b); n != 3 {
+			continue
+		}
+		c := Style(fmt.Sprintf("38;2;%d;%d;%d", r, g, b))
+		switch key {
+		case "accent":
+			Accent, Title = c, "1;"+c
+		case "dim":
+			Dim = c
+		}
+	}
+}
 
 // Out is where output goes and what it can show.
 type Out struct {
@@ -118,7 +148,7 @@ func (o *Out) Printf(format string, a ...any) { fmt.Fprintf(o.W, format, a...) }
 
 // Header prints a ■ heading.
 func (o *Out) Header(text string) {
-	o.Printf("%s %s\n", o.Paint(Amber, "■"), o.Paint(Title, text))
+	o.Printf("%s %s\n", o.Paint(Accent, "■"), o.Paint(Title, text))
 }
 
 // Line prints one line with a colored mark in front.
@@ -132,7 +162,7 @@ func (o *Out) Line(s Style, mark, text string) {
 
 func (o *Out) Success(text string) { o.Line(Good, "✓", text) }
 func (o *Out) Fail(text string)    { o.Line(Bad, "✗", text) }
-func (o *Out) Warn(text string)    { o.Line(Amber, "!", text) }
+func (o *Out) Warn(text string)    { o.Line(Accent, "!", text) }
 func (o *Out) Note(text string)    { o.Line(Dim, "·", text) }
 
 // Panel draws lines in a box under a ■ title.
@@ -140,7 +170,7 @@ func (o *Out) Panel(title string, lines []string) {
 	inner := o.Width - 4
 	frame := func(s string) string { return o.Paint(Dim, s) }
 	fill := max(0, inner-width(title)-3)
-	o.Printf("%s%s %s %s\n", frame("╭─ "), o.Paint(Amber, "■"), o.Paint(Title, title), frame(strings.Repeat("─", fill)+"╮"))
+	o.Printf("%s%s %s %s\n", frame("╭─ "), o.Paint(Accent, "■"), o.Paint(Title, title), frame(strings.Repeat("─", fill)+"╮"))
 	for _, l := range lines {
 		o.Printf("%s %s %s\n", frame("│"), pad(l, inner), frame("│"))
 	}

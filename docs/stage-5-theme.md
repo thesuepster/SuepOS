@@ -1,0 +1,85 @@
+# Stage 5: the Event Horizon theme
+
+**Done when:** boot, login and desktop are all themed, inside the performance budget.
+
+## Using it
+
+```sh
+suep phosphor                   # which mode is in use
+suep phosphor green             # amber, green or blue, everywhere at once
+suep phosphor --light           # light desktop; --dark goes back
+suep phosphor blue --desktop-only
+```
+
+The desktop and open Konsole windows change right away. The login screen, boot
+splash and boot menu belong to the whole system, so that part asks for your
+password and takes about half a minute (the splash is packed into the boot
+files). Your own wallpaper and Konsole profile are never replaced.
+
+SuepOS starts in the mode `suepos.toml` names under `[theme]`.
+
+## What is themed
+
+| Where | What |
+|---|---|
+| Boot menu | Black, the dotted "suep" logo, VT323 and Space Mono |
+| Boot splash | Stars streak in, then the disk spins up; its brightness is the progress |
+| Login | A live black hole, at most 30 pictures a second, amber clock, status bar |
+| Desktop | Dark translucent panel, status widget, the real constellation Andromeda with M31 |
+| Lock screen | The black hole, as a still picture |
+| Konsole, fish, fastfetch, spkg | Colors, prompt and logo; all follow the mode |
+| Sounds | A low hum at login and quiet clicks and beeps |
+| Installer | Same colors and fonts, a step list on the left, slides while it copies |
+
+The black hole only appears at the bookends (boot, login, lock), as planned. It
+is also available as a wallpaper.
+
+"Powered by Debian" stays on the login screen, in the installer, in fastfetch and
+in the text shown at a terminal login.
+
+## The black hole
+
+`theme/render/blackhole.py` follows light rays backwards through the curved space
+around a non-spinning black hole. The disk's temperature falls with distance the
+way it does in a real thin disk. The side moving toward you is brighter and
+bluer. The colors are what gas of that temperature looks like, so there is no
+real green: the green mode has a white disk at 6300 K, the blue one 15000 K.
+
+The rays are followed once, at build time, and saved as a picture that holds, for
+each point on the screen, which part of the disk it shows. The login screen's
+shader (`theme/files/sddm/disk.frag`) only looks that up and moves the gas, which
+costs a graphics chip next to nothing. If the login screen manages fewer than 12
+pictures a second it freezes the disk, and without any 3D support it shows a
+still. `live=false` in `/etc/suepos/login.conf` always shows the still.
+
+## How it is built
+
+- `theme/palettes.toml` has every color. Nothing else names one.
+- `theme/render/` draws the pictures and makes the sounds. None are stored in the
+  repo, apart from small previews.
+- `theme/make.py` fills the palettes into the files in `theme/files/` and lays
+  out the package.
+- `theme/build.sh` runs all of that and leaves `suepos-theme_*.deb` in `out/debs/`
+  and the installer's and live menu's pictures in `out/theme-art/`. It skips the
+  work if nothing changed. `image/build.sh` calls it.
+- `phosphor-system` writes the system-wide part: `/etc/suepos/`,
+  `/etc/default/grub.d/suepos-theme.cfg`, defaults in `/etc/xdg/`.
+
+A program or script that wants to match can read `/etc/suepos/palette`.
+
+## Tests
+
+`image/test-install.sh` installs SuepOS in a VM, watches the screen from boot
+menu to desktop, logs in by typing the password, checks for leftover Debian
+branding, changes the mode and restarts. It fails if the desktop uses more than
+1600 MB of memory with nothing open, or more than 5% of the CPU when idle.
+`image/test-bootmenu.sh` does the live ISO's menus.
+
+## Publishing
+
+Raise the version in `theme/debian/changelog`, then on the Tachyon:
+
+```fish
+theme/build.sh
+apt/scripts/publish.sh
+```

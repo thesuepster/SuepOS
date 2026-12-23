@@ -328,7 +328,7 @@ func (a *app) choose(name string, pkgs []pkg.Package) *pkg.Package {
 	a.out.Header(fmt.Sprintf("Several packages match %q", name))
 	var rows [][]ui.Cell
 	for i, p := range pkgs {
-		rows = append(rows, []ui.Cell{{Text: strconv.Itoa(i + 1), Style: ui.Amber}, {Text: p.Name, Style: ui.Bright},
+		rows = append(rows, []ui.Cell{{Text: strconv.Itoa(i + 1), Style: ui.Accent}, {Text: p.Name, Style: ui.Bright},
 			{Text: sourceName(p.Source)}, {Text: firstOf(p.Title, p.Summary), Style: ui.Dim}})
 	}
 	for _, l := range a.out.Table(rows) {

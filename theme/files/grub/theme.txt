@@ -1,0 +1,69 @@
+# SuepOS boot menu (@name@): black, the dotted logo, a terminal menu.
+title-text: ""
+desktop-color: "#000000"
+terminal-box: "frame_*.png"
+terminal-font: "Space Mono Regular 18"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+
++ image {
+    left = 12%
+    top = 10%
+    file = "logo.png"
+}
+
++ label {
+    left = 12%
+    top = 10%+178
+    width = 76%
+    height = 40
+    font = "VT323 Regular 32"
+    color = "@accent@"
+    text = "@title@"
+}
+
++ boot_menu {
+    left = 12%
+    top = 10%+240
+    width = 76%
+    height = 80%-300
+    item_font = "Space Mono Regular 20"
+    item_color = "@text@"
+    selected_item_font = "Space Mono Bold 20"
+    selected_item_color = "@bg@"
+    selected_item_pixmap_style = "select_*.png"
+    item_height = 36
+    item_padding = 10
+    item_spacing = 10
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = true
+    scrollbar_width = 8
+    scrollbar_thumb = "select_*.png"
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 12%
+    top = 100%-70
+    width = 76%
+    height = 28
+    font = "Space Mono Regular 16"
+    text_color = "@bright@"
+    fg_color = "@line@"
+    bg_color = "@panel@"
+    border_color = "@line@"
+    text = "@TIMEOUT_NOTIFICATION_SHORT@"
+}
+
++ label {
+    left = 12%
+    top = 100%-34
+    width = 76%
+    font = "Space Mono Regular 14"
+    color = "@dim@"
+    text = "Arrow keys: choose    Enter: start    E: edit    C: command line"
+}

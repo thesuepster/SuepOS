@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "suep" }],
+        "Category": "System Information",
+        "Description": "Clock, date and uptime in a terminal panel",
+        "Icon": "suepos",
+        "Id": "org.suepos.status",
+        "License": "MIT",
+        "Name": "SuepOS Status",
+        "Website": "https://github.com/thesuepster/SuepOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

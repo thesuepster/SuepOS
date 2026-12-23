@@ -1,0 +1,73 @@
+#!/bin/sh
+# The part of `suep phosphor` that belongs to the whole system: login screen, boot
+# splash, boot menu, and what new users start with. Runs as root.
+#
+#   phosphor-system amber|green|blue [--image]
+#
+# --image: SuepOS is being built, so leave the boot files alone; the build and the
+# installer make them later.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mode="${1:-}"
+case "$mode" in amber|green|blue) ;; *) echo "phosphor-system: pick amber, green or blue" >&2; exit 2 ;; esac
+[ "$(id -u)" = 0 ] || { echo "phosphor-system: needs root" >&2; exit 1; }
+src=/usr/share/suepos/phosphor/$mode
+image=""
+[ "${2:-}" = --image ] && image=1
+
+install -d -m 755 /etc/suepos
+install -m 644 "$src/palette" /etc/suepos/palette
+install -m 644 "$src/login.conf" /etc/suepos/login.conf
+name="$(sed -n 's/^name=//p' "$src/palette")"
+echo "■ Login screen: $mode"
+
+# New users, and programs run as root, start with these.
+set_default() { file="$1"; shift; kwriteconfig6 --file "/etc/xdg/$file" "$@"; }
+if command -v kwriteconfig6 >/dev/null; then
+  export XDG_CONFIG_HOME=/nonexistent
+  set_default kdeglobals --group KDE --key LookAndFeelPackage "org.suepos.eventhorizon.$mode"
+  set_default kdeglobals --group General --key ColorScheme "EventHorizon$name"
+  # A look can't bring its own fonts, so they are set here.
+  regular="-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  set_default kdeglobals --group General --key font "Space Mono,10,$regular"
+  set_default kdeglobals --group General --key menuFont "Space Mono,10,$regular"
+  set_default kdeglobals --group General --key toolBarFont "Space Mono,9,$regular"
+  set_default kdeglobals --group General --key smallestReadableFont "Space Mono,8,$regular"
+  set_default kdeglobals --group General --key fixed "SpaceMono Nerd Font,10,$regular"
+  set_default kdeglobals --group WM --key activeFont "Space Mono,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"
+  set_default kdeglobals --group Sounds --key Theme suepos
+  set_default konsolerc --group "Desktop Entry" --key DefaultProfile "EventHorizon$name.profile"
+  set_default kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General \
+    --key Image "/usr/share/wallpapers/SuepOS-BlackHole-$name"
+  chmod 644 /etc/xdg/kdeglobals /etc/xdg/konsolerc /etc/xdg/kscreenlockerrc
+fi
+
+if [ -d /etc/default/grub.d ] || command -v grub-mkconfig >/dev/null; then
+  mkdir -p /etc/default/grub.d
+  cat > /etc/default/grub.d/suepos-theme.cfg <<EOF
+# Written by \`suep phosphor\`.
+GRUB_THEME="/usr/share/grub/themes/suepos-$mode/theme.txt"
+GRUB_TERMINAL_OUTPUT="gfxterm"
+GRUB_GFXMODE="auto"
+GRUB_GFXPAYLOAD_LINUX="keep"
+EOF
+  if [ -z "$image" ] && [ -s /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then
+    if out="$(grub-mkconfig -o /boot/grub/grub.cfg 2>&1)"; then
+      echo "■ Boot menu: $mode"
+    else
+      echo "$out" >&2; echo "✗ The boot menu couldn't be rewritten" >&2; exit 1
+    fi
+  fi
+fi
+
+if command -v plymouth-set-default-theme >/dev/null; then
+  plymouth-set-default-theme "suepos-$mode"
+  if [ -z "$image" ] && command -v update-initramfs >/dev/null; then
+    echo "■ Boot splash: packing it into the boot files, about half a minute"
+    if out="$(update-initramfs -u -k all 2>&1)"; then
+      echo "■ Boot splash: $mode"
+    else
+      echo "$out" >&2; echo "✗ The boot files couldn't be rewritten" >&2; exit 1
+    fi
+  fi
+fi

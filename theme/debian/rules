@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+# theme/build.sh draws the pictures beforehand, several at a time, and leaves them
+# in debian/art. Without it they are drawn here.
+ART = debian/art
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	test -d $(ART) || { python3 -B render/art.py $(ART) && python3 -B render/sounds.py $(ART)/sounds; }
+
+override_dh_auto_install:
+	python3 -B make.py $(ART) debian/suepos-theme
+
+override_dh_auto_test:
+override_dh_auto_clean:

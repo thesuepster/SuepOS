@@ -1,0 +1,31 @@
+.TH SUEP 1 "December 2026" "SuepOS" "User Commands"
+.SH NAME
+suep \- SuepOS settings from the terminal
+.SH SYNOPSIS
+.B suep phosphor
+.RB [ amber | green | blue ]
+.RB [ \-\-light | \-\-dark ]
+.RB [ \-\-desktop\-only ]
+.br
+.B suep version
+.SH DESCRIPTION
+.B suep phosphor
+changes the color mode of the whole system: desktop, terminal, login screen,
+boot splash and boot menu. Without a mode it shows the one in use.
+.PP
+Run it as your normal user. The login screen and boot belong to the whole
+system, so that part asks for your password. Your own wallpaper and your own
+Konsole profile are left alone.
+.SH OPTIONS
+.TP
+.BR \-\-light ", " \-\-dark
+Light or dark desktop. Login and boot are always dark.
+.TP
+.B \-\-desktop\-only
+Leave the login screen and boot as they are.
+.SH FILES
+.TP
+.I /etc/suepos/palette
+The colors in use, one per line, for scripts that want to match.
+.SH SEE ALSO
+.BR spkg (1)

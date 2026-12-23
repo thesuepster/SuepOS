@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  mode="$(sed -n 's/^mode=//p' /etc/suepos/palette 2>/dev/null || true)"
+  case "$mode" in amber|green|blue) ;; *) mode=amber ;; esac
+  if [ -z "$2" ]; then
+    /usr/libexec/suep/phosphor-system "$mode" --image
+  else
+    # Colors may have changed with the new version.
+    install -m 644 "/usr/share/suepos/phosphor/$mode/palette" /etc/suepos/palette
+    install -m 644 "/usr/share/suepos/phosphor/$mode/login.conf" /etc/suepos/login.conf
+  fi
+  # The boot splash lives in the boot files, the boot menu in its own.
+  if command -v update-initramfs >/dev/null; then update-initramfs -u || true; fi
+  if [ -s /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then
+    grub-mkconfig -o /boot/grub/grub.cfg || true
+  fi
+fi
+#DEBHELPER#

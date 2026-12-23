@@ -1,0 +1,115 @@
+#!/bin/bash
+# suep phosphor: change the color mode. Your own desktop changes right away; the
+# login screen, boot splash and boot menu belong to the whole system, so that part
+# asks for your password.
+set -u
+modes="amber green blue"
+system=/usr/libexec/suep/phosphor-system
+
+usage() {
+  cat <<EOF
+Usage: suep phosphor [amber|green|blue] [--light|--dark] [--desktop-only]
+
+  --light, --dark    light or dark desktop (login and boot are always dark)
+  --desktop-only     leave the login screen and boot as they are
+EOF
+}
+
+mode="" shade="" only=""
+for a in "$@"; do
+  case "$a" in
+    amber|green|blue) mode="$a" ;;
+    --light) shade=light ;;
+    --dark) shade=dark ;;
+    --desktop-only) only=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "suep phosphor: \"$a\" isn't a mode. Pick one of: $modes" >&2; exit 2 ;;
+  esac
+done
+if [ "$(id -u)" = 0 ]; then
+  echo "suep phosphor: run this as yourself, without sudo. It asks when it needs to." >&2; exit 2
+fi
+
+# What is in use now.
+get() { kreadconfig6 "$@" 2>/dev/null; }
+look="$(get --file kdeglobals --group KDE --key LookAndFeelPackage)"
+now_mode="$(sed -n 's/^mode=//p' /etc/suepos/palette 2>/dev/null)" system_mode="$now_mode" now_shade=dark
+case "$look" in
+  org.suepos.eventhorizon.*)
+    rest="${look#org.suepos.eventhorizon.}"
+    now_mode="${rest%.light}"
+    [ "$rest" = "$now_mode" ] || now_shade=light ;;
+esac
+now_mode="${now_mode:-amber}"
+mode_given="$mode"
+mode="${mode:-$now_mode}" shade="${shade:-$now_shade}"
+
+palette=/usr/share/suepos/phosphor/$mode/palette
+value() { sed -n "s/^$1=//p" "$palette"; }
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  hex="$(value accent)"; hex="${hex#\#}"
+  on="$(printf '\033[38;2;%d;%d;%dm' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}")" off="$(printf '\033[0m')"
+else
+  on="" off=""
+fi
+say() { printf '%s■%s %s\n' "$on" "$off" "$*"; }
+
+if [ $# = 0 ]; then
+  say "Phosphor mode: $now_mode ($now_shade)"
+  [ -z "$system_mode" ] || [ "$system_mode" = "$now_mode" ] || echo "  Login and boot: $system_mode"
+  echo "  Change it with: suep phosphor amber|green|blue"
+  exit 0
+fi
+
+failed=0
+name="$(value name)"
+scheme="EventHorizon$name" id="org.suepos.eventhorizon.$mode"
+[ "$shade" = light ] && { scheme="${scheme}Light"; id="$id.light"; }
+
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  if plasma-apply-lookandfeel -a "$id" >/dev/null 2>&1; then
+    say "Desktop: $mode, $shade"
+  else
+    say "The desktop didn't take the new colors"; failed=1
+  fi
+  # Wallpaper: only if it's one of ours. Your own picture stays.
+  current="$(sed -n 's/^Image=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null | tail -n1)"
+  case "$current" in
+    *SuepOS-BlackHole-*) plasma-apply-wallpaperimage "/usr/share/wallpapers/SuepOS-BlackHole-$name" >/dev/null 2>&1 ;;
+    ""|*SuepOS-*) plasma-apply-wallpaperimage "/usr/share/wallpapers/SuepOS-$name" >/dev/null 2>&1 ;;
+  esac
+else
+  kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "$id" || failed=1
+  say "Desktop: $mode, $shade (from your next login)"
+fi
+
+# Lock screen, again only if it still shows a SuepOS picture.
+lock=(--file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image)
+case "$(get "${lock[@]}")" in
+  ""|*SuepOS-*) kwriteconfig6 "${lock[@]}" "/usr/share/wallpapers/SuepOS-BlackHole-$name" ;;
+esac
+
+# Konsole: new windows, then the ones already open.
+case "$(get --file konsolerc --group "Desktop Entry" --key DefaultProfile)" in
+  ""|EventHorizon*)
+    kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$scheme.profile"
+    title="SuepOS $name"; [ "$shade" = light ] && title="$title Light"
+    if command -v busctl >/dev/null; then
+      for k in $(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.kde\.konsole/ {print $1}'); do
+        for s in $(busctl --user tree --list "$k" 2>/dev/null | grep -E '^/Sessions/[0-9]+$'); do
+          busctl --user call "$k" "$s" org.kde.konsole.Session setProfile s "$title" >/dev/null 2>&1
+        done
+      done
+    fi
+    say "Konsole: $title" ;;
+  *) say "Konsole uses a profile of your own, so it stays as it is" ;;
+esac
+
+if [ -n "$only" ] || [ -z "$mode_given" ] || [ "$system_mode" = "$mode" ]; then exit "$failed"; fi
+
+say "Login and boot belong to the whole system, so this may ask for your password"
+if command -v sudo >/dev/null && { [ -t 0 ] || sudo -n true 2>/dev/null; }; then ask=sudo; else ask=pkexec; fi
+if ! "$ask" "$system" "$mode"; then
+  say "Login and boot are still ${system_mode:-as they were}"; failed=1
+fi
+exit "$failed"

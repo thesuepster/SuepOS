@@ -1,0 +1,18 @@
+// SuepOS defaults. Your own go in ~/.config/fastfetch/config.jsonc.
+// Colors are the terminal's own, so they follow the phosphor mode.
+{
+  "logo": { "source": "/usr/share/suepos/logo.txt", "type": "file", "color": { "1": "1;39" }, "padding": { "top": 1, "left": 1, "right": 3 } },
+  "display": { "separator": "  ", "color": { "keys": "90", "title": "1;39" }, "key": { "width": 11 } },
+  "modules": [
+    { "type": "title", "format": "■ {user-name}@{host-name}" },
+    { "type": "os", "key": "system", "format": "{pretty-name}" },
+    { "type": "kernel", "key": "kernel", "format": "{release}" },
+    { "type": "uptime", "key": "uptime" },
+    { "type": "packages", "key": "packages" },
+    { "type": "cpu", "key": "cpu", "format": "{name}" },
+    { "type": "gpu", "key": "gpu", "format": "{name}" },
+    { "type": "memory", "key": "memory" },
+    { "type": "disk", "key": "disk", "folders": "/" },
+    { "type": "custom", "key": "base", "format": "Powered by Debian" }
+  ]
+}

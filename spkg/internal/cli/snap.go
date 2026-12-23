@@ -213,7 +213,7 @@ func (a *app) snapshotTable(st snap.State, snaps []snap.Snapshot) []string {
 		case s.Kind == snap.Change && !st.InEffect(s.Num):
 			note = "undone"
 		}
-		rows = append(rows, []ui.Cell{{Text: strconv.Itoa(s.Num), Style: ui.Amber}, {Text: when(s.Date), Style: ui.Dim},
+		rows = append(rows, []ui.Cell{{Text: strconv.Itoa(s.Num), Style: ui.Accent}, {Text: when(s.Date), Style: ui.Dim},
 			{Text: firstOf(s.Reason, "(no reason given)"), Style: ui.Bright}, {Text: size}, {Text: note, Style: ui.Dim}})
 	}
 	return a.out.Table(rows)
@@ -378,7 +378,7 @@ func (a *app) previewUndo(st snap.State, target *snap.Snapshot, changes []pkg.Ch
 		}
 	}
 	if len(later) > 0 && st.InEffect(target.Num) {
-		lines = append(lines, "", a.out.Paint(ui.Amber, "This also takes back "+plural(len(later), "later change")+":"))
+		lines = append(lines, "", a.out.Paint(ui.Accent, "This also takes back "+plural(len(later), "later change")+":"))
 		for _, l := range later {
 			lines = append(lines, a.out.Wrap(l)...)
 		}

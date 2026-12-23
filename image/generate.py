@@ -15,6 +15,10 @@ What ends up in the image:
   config/hooks/normal/    scripts run inside the image after packages are in:
                           trim, identity and shell, Flatpak remotes, installer
   config/packages.chroot/ SuepOS's own .debs, copied in by build.sh
+  config/bootloaders/     the live ISO's boot menus, in the theme's look
+
+The look itself is the suepos-theme package (theme/). This only turns it on, and
+uses its pictures for the installer and the live boot menu.
 """
 import shlex
 import shutil
@@ -23,8 +27,11 @@ import tomllib
 from pathlib import Path
 
 import calamares
+from calamares import theme
 
 HERE = Path(__file__).resolve().parent
+APT = HERE.parent / "apt"
+ART = HERE.parent / "out/theme-art"   # drawn by theme/build.sh
 STAGE = "usr/share/suepos"   # generated files the hooks move into place
 
 REQUIRED = {
@@ -32,7 +39,8 @@ REQUIRED = {
     "base": ["distribution", "architecture", "mirror", "archive_areas"],
     "image": ["format", "bootloaders"],
     "live": ["username", "hostname", "locale", "keyboard", "timezone"],
-    "branding": ["home_url", "support_url", "bug_url", "accent", "background"],
+    "branding": ["home_url", "support_url", "bug_url"],
+    "theme": ["phosphor"],
     "desktop": ["environment", "terminal", "packages"],
     "shell": ["default"],
     "installer": ["enabled"],
@@ -59,6 +67,10 @@ def load(path: Path) -> dict:
         fail("desktop.environment: only \"plasma\" is supported so far")
     if cfg.get("trim", {}).get("baloo", "off") not in BALOO:
         fail(f"trim.baloo must be one of {', '.join(BALOO)}")
+    if cfg["theme"]["phosphor"] not in theme.PALETTES:
+        fail(f"theme.phosphor must be one of {', '.join(theme.PALETTES)}")
+    if not (ART / "stamp").exists():
+        fail(f"the theme's pictures are missing from {ART}; run theme/build.sh first")
     inst = cfg["installer"]
     if inst["enabled"]:
         for key in ("filesystem", "subvolumes"):
@@ -146,7 +158,7 @@ def write_packages(cfg: dict, work: Path) -> None:
 def os_release(cfg: dict) -> str:
     o, br, b = cfg["os"], cfg["branding"], cfg["base"]
     codename = o["codename"].capitalize()
-    r, g, bl = (int(br["accent"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    r, g, bl = theme.rgb(theme.Look(cfg["theme"]["phosphor"]).accent)
     fields = {
         "PRETTY_NAME": f"{o['name']} {o['version']} ({codename})",
         "NAME": o["name"],
@@ -187,7 +199,14 @@ def write_includes(cfg: dict, work: Path) -> None:
     write(inc / STAGE / "issue",
           f"{o['name']} {o['version']} ({o['codename'].capitalize()}) \\n \\l\n\n")
     write(inc / STAGE / "issue.net", f"{o['name']} {o['version']}\n")
-    write_art(cfg, inc)
+    write(inc / STAGE / "motd",
+          f"\n  {o['name']} {o['version']} ({o['codename'].capitalize()}). Powered by Debian.\n"
+          f"  Packages and snapshots: spkg help    Settings: suep help\n\n")
+    # What "About this System" shows, and the name in the boot menu.
+    write(inc / "etc/xdg/kcm-about-distrorc", ini({"General": {
+        "LogoPath": f"/usr/share/pixmaps/{o['name'].lower()}.png", "Website": cfg["branding"]["home_url"]}}))
+    write(inc / "etc/default/grub.d/suepos.cfg",
+          f'# Generated from suepos.toml\nGRUB_DISTRIBUTOR="{o["name"]}"\n')
 
     # The SuepOS APT repo, so installed systems get spkg updates.
     copy(APT / "suepos.sources", inc / "etc/apt/sources.list.d/suepos.sources")
@@ -195,11 +214,14 @@ def write_includes(cfg: dict, work: Path) -> None:
 
     # Plasma defaults for every user (KDE reads /etc/xdg before ~/.config).
     term = cfg["desktop"]["terminal"]
-    look = cfg["branding"].get("look", "org.kde.breezedark.desktop")
-    general = {"TerminalApplication": term, "TerminalService": f"org.kde.{term}.desktop"}
-    if "breezedark" in look:
-        general["ColorScheme"] = "BreezeDark"
-    write(inc / "etc/xdg/kdeglobals", ini({"General": general, "KDE": {"LookAndFeelPackage": look}}))
+    # The theme adds its colors and fonts to the same file (phosphor-system).
+    write(inc / "etc/xdg/kdeglobals", ini({"General": {
+        "TerminalApplication": term, "TerminalService": f"org.kde.{term}.desktop"}}))
+    # Several KDE programs also claim web links, and which one wins is chance.
+    if "firefox-esr" in cfg["desktop"]["packages"]:
+        web = ("x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml")
+        write(inc / "etc/xdg/mimeapps.list", ini({
+            "Default Applications": {t: "firefox-esr.desktop" for t in web}}))
     baloo = cfg.get("trim", {}).get("baloo", "off")
     write(inc / "etc/xdg/baloofilerc", ini({
         "Basic Settings": {"Indexing-Enabled": "false" if baloo == "off" else "true"},
@@ -213,34 +235,17 @@ def write_includes(cfg: dict, work: Path) -> None:
         for rel, text in calamares.config_files(cfg).items():
             write(inc / STAGE / "calamares" / rel, text)
         slug = o["name"].lower()
-        for img in (HERE / "calamares/branding").iterdir():
-            dest = inc / STAGE / "calamares/branding" / slug / img.name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(img, dest)
+        for img in (ART / "installer" / cfg["theme"]["phosphor"]).iterdir():
+            copy(img, inc / STAGE / "calamares/branding" / slug / img.name)
         write(inc / "usr/share/applications/suepos-install.desktop", ini({"Desktop Entry": {
             "Type": "Application",
             "Name": f"Install {o['name']}",
             "Comment": f"Install {o['name']} {o['version']} on this computer",
             "Exec": "/usr/local/bin/suepos-install",
-            "Icon": "calamares",
+            "Icon": "suepos",
             "Terminal": "false",
             "Categories": "System;",
         }}), 0o755)
-
-
-ART = HERE / "art"
-APT = HERE.parent / "apt"
-WALLPAPER = "/usr/share/wallpapers/SuepOS/contents/images/1920x1080.png"
-LOGIN = f"/{STAGE}/art/login.png"
-GRUB_BG = f"/{STAGE}/art/grub.png"
-
-WALLPAPER_JS = """// Generated from suepos.toml. Plasma runs this once for each new user.
-desktops().forEach(function (d) {{
-  d.wallpaperPlugin = "org.kde.image";
-  d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-  d.writeConfig("Image", "file://{wallpaper}");
-}});
-"""
 
 
 def copy(src: Path, dest: Path) -> None:
@@ -248,63 +253,76 @@ def copy(src: Path, dest: Path) -> None:
     shutil.copy(src, dest)
 
 
-def write_art(cfg: dict, inc: Path) -> None:
-    """SuepOS artwork in place of Debian's (placeholders until Stage 5)."""
-    o = cfg["os"]
-    copy(ART / "wallpaper.png", inc / WALLPAPER.lstrip("/"))
-    write(inc / "usr/share/wallpapers/SuepOS/metadata.json",
-          '{"KPlugin": {"Id": "SuepOS", "Name": "%s", "License": "CC-BY-SA-4.0"}}\n' % o["name"])
-    copy(ART / "login.png", inc / LOGIN.lstrip("/"))
-    copy(ART / "grub.png", inc / GRUB_BG.lstrip("/"))
-    copy(HERE / "calamares/branding/logo.png", inc / f"usr/share/pixmaps/{o['name'].lower()}.png")
+# The old-style menu for BIOS machines: a black screen with the logo on it.
+SYSLINUX_MENU = """menu background splash.png
+menu color screen 0 #00000000 #00000000 none
+menu color border 0 #00000000 #00000000 none
+menu color title 0 #ff{dim} #00000000 none
+menu color unsel 0 #ff{text} #00000000 none
+menu color hotkey 0 #ff{bright} #00000000 none
+menu color sel 0 #ff{bg} #ff{accent} none
+menu color hotsel 0 #ff{bg} #ff{accent} none
+menu color disabled 0 #ff{dim} #00000000 none
+menu color scrollbar 0 #ff{line} #00000000 none
+menu color tabmsg 0 #ff{dim} #00000000 none
+menu color cmdline 0 #ff{text} #00000000 none
+menu color cmdmark 0 #ff{accent} #00000000 none
+menu color help 0 #ff{dim} #00000000 none
+menu color timeout 0 #ff{accent} #00000000 none
+menu color timeout_msg 0 #ff{dim} #00000000 none
+menu vshift 11
+menu hshift 5
+menu width 70
+menu margin 2
+menu rows 10
+menu tabmsgrow 16
+menu cmdlinerow 16
+menu timeoutrow 17
+menu helpmsgrow 18
+menu tabmsg Press ENTER to start, or TAB to edit the options
+"""
 
-    # Desktop wallpaper (zz- so it runs after any distro script) and lock screen.
-    write(inc / "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/zz-suepos-wallpaper.js",
-          WALLPAPER_JS.format(wallpaper=WALLPAPER))
-    write(inc / "etc/xdg/kscreenlockerrc", ini({
-        "Greeter][Wallpaper][org.kde.image][General": {"Image": f"file://{LOGIN}"}}))
-
-    # Login screen: plain Breeze with the SuepOS background.
-    write(inc / "etc/sddm.conf.d/10-suepos.conf", ini({"Theme": {"Current": "breeze"}}))
-    write(inc / "usr/share/sddm/themes/breeze/theme.conf.user", ini({"General": {
-        "type": "image", "background": LOGIN}}))
-
-    # Installed GRUB menu.
-    write(inc / "etc/default/grub.d/suepos.cfg",
-          "# Generated from suepos.toml\n"
-          f'GRUB_DISTRIBUTOR="{o["name"]}"\nGRUB_BACKGROUND="{GRUB_BG}"\n')
-
-
-SPLASH_SVG = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="480">
-<image width="640" height="480" href="data:image/png;base64,{b64}" xlink:href="data:image/png;base64,{b64}"/>
-</svg>
+GRUB_THEME = """# SuepOS live menu, generated by image/generate.py
+insmod png
+{fonts}
+set theme=/boot/grub/suepos/theme.txt
+export theme
 """
 
 
 def write_bootloaders(cfg: dict, work: Path) -> None:
-    """The live ISO's boot menu: live-build's own templates, with SuepOS art."""
+    """The live ISO's boot menus: live-build's own templates in the theme's look."""
     src = Path("/usr/share/live/build/bootloaders")
     if not src.is_dir():
         print(f"! {src} not found; the live boot menu keeps live-build's look", file=sys.stderr)
         return
     dst = work / "config/bootloaders"
     shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
-    name = cfg["os"]["name"]
-    png = (ART / "splash.png").read_bytes()
-    b64 = __import__("base64").b64encode(png).decode()
-    for f in dst.rglob("*"):
+    o, look = cfg["os"], theme.Look(cfg["theme"]["phosphor"])
+    splash = ART / f"grub/{look.mode}/bios.png"
+
+    for f in list(dst.rglob("*")):
         if f.is_symlink() or not f.is_file():
             continue
         if f.name.startswith("splash."):
-            if f.suffix == ".png":
-                f.write_bytes(png)
-            elif ".svg" in f.name:
-                f.write_text(SPLASH_SVG.format(b64=b64))
+            f.unlink()                 # also the drawing it would be made from
+        elif f.name == "stdmenu.cfg":
+            colors = {k: getattr(look, k).lstrip("#") for k in theme.KEYS}
+            f.write_text(SYSLINUX_MENU.format(**colors))
+            copy(splash, f.parent / "splash.png")
         elif f.suffix in (".cfg", ".in", ".txt"):
             text = f.read_text(errors="surrogateescape")
-            new = text.replace("Debian GNU/Linux", name)
+            new = text.replace("Debian GNU/Linux", o["name"])
             if new != text:
                 f.write_text(new, errors="surrogateescape")
+    for grub in dst.glob("grub-*"):
+        if grub.is_symlink() or not (grub / "grub.cfg").exists():
+            continue
+        shutil.rmtree(grub / "live-theme", ignore_errors=True)
+        theme.grub_theme(ART, grub / "suepos", look,
+                         f"{o['name']} {o['version']} \u00b7 {o['codename'].upper()} \u00b7 LIVE")
+        fonts = "\n".join(f"loadfont /boot/grub/suepos/{f.name}" for f in sorted((grub / "suepos").glob("*.pf2")))
+        write(grub / "theme.cfg", GRUB_THEME.format(fonts=fonts))
 
 
 def hook(name: str, body: str) -> str:
@@ -342,7 +360,9 @@ install -m 644 /{stage}/os-release /usr/lib/os-release
 ln -sf ../usr/lib/os-release /etc/os-release
 install -m 644 /{stage}/issue /etc/issue
 install -m 644 /{stage}/issue.net /etc/issue.net
-rm -f /{stage}/os-release /{stage}/issue /{stage}/issue.net
+# base-files only writes /etc/motd once, so this one stays.
+install -m 644 /{stage}/motd /etc/motd
+rm -f /{stage}/os-release /{stage}/issue /{stage}/issue.net /{stage}/motd
 
 # Default login shell for new users (adduser for the live user, useradd for
 # the installer). Root keeps bash.
@@ -353,11 +373,10 @@ else
   echo 'SHELL={shell}' >> /etc/default/useradd
 fi
 
-# Boot splash, then rebuild the live initramfs so the live boot shows it too.
-if command -v plymouth-set-default-theme >/dev/null; then
-  plymouth-set-default-theme {plymouth}
-  update-initramfs -u -k all
-fi
+# The Event Horizon theme, for the login screen, the boot and every new user.
+/usr/libexec/suep/phosphor-system {phosphor} --image
+# The live boot shows the splash too.
+update-initramfs -u -k all
 """
 
 INSTALLER = r"""
@@ -388,7 +407,7 @@ def write_hooks(cfg: dict, work: Path) -> None:
             remove=" ".join(shlex.quote(p) for p in trim["remove"]))), 0o755)
     write(d / "0510-suepos-identity.hook.chroot", hook("identity", IDENTITY.format(
         stage=STAGE, shell=f"/usr/bin/{cfg['shell']['default']}",
-        plymouth=shlex.quote(cfg["branding"].get("plymouth", "bgrt")))), 0o755)
+        phosphor=shlex.quote(cfg["theme"]["phosphor"]))), 0o755)
     for i, r in enumerate(cfg.get("flatpak", {}).get("remotes", [])):
         write(d / f"0515-suepos-flatpak-{i}.hook.chroot", hook("flatpak", FLATPAK.format(
             name=shlex.quote(r["name"]), url=shlex.quote(r["url"]))), 0o755)

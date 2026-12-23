@@ -1,0 +1,19 @@
+Source: suepos-theme
+Section: x11
+Priority: optional
+Maintainer: suep <293023976+thesuepster@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), grub-common, python3, python3-numpy, python3-pil, qt6-shader-baker | qt6-shadertools-dev, vorbis-tools
+Standards-Version: 4.7.2
+Homepage: https://github.com/thesuepster/SuepOS
+Rules-Requires-Root: no
+
+Package: suepos-theme
+Architecture: all
+Depends: libkf6config-bin, plymouth, plymouth-label, plymouth-themes, ${misc:Depends}
+Recommends: breeze-icon-theme, fastfetch, fish, konsole, plasma-workspace, sddm, sudo | pkexec
+Suggests: cool-retro-term
+Description: Event Horizon, the look of SuepOS
+ Boot menu, boot splash, login screen, Plasma, Konsole, fish, wallpapers and
+ sounds in one amber phosphor style, with a ray-traced black hole at both ends.
+ .
+ "suep phosphor amber|green|blue" recolors all of it at once.

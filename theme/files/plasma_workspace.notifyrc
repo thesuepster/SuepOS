@@ -1,0 +1,8 @@
+# SuepOS: the startup hum, which Plasma leaves off. System Settings can change it.
+[Event/startkde]
+Action=Sound
+Sound=desktop-login
+
+[Event/exitkde]
+Action=Sound
+Sound=desktop-logout
