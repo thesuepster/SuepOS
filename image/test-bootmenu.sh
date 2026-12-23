@@ -17,7 +17,7 @@ check() { if "${@:2}"; then echo "  ✓ $1"; else echo "  ✗ $1"; FAILED=1; fi;
 none() { ! grep -r -n -I -i "$@"; }
 
 echo "■ Boot menus in $(basename "$ISO")"
-xorriso -osirrox on -indev "$ISO" -extract /boot/grub "$TMP/grub" -extract /isolinux "$TMP/isolinux" >/dev/null 2>&1
+xorriso -osirrox on -indev "$ISO" -extract /boot/grub "$TMP/grub" -extract /isolinux "$TMP/isolinux" >/dev/null 2>&1 || true   # the checks below say what is missing
 check "UEFI menu uses the theme" grep -q "suepos/theme.txt" "$TMP/grub/theme.cfg"
 check "and has all of it" test -s "$TMP/grub/suepos/theme.txt"
 check "BIOS menu has its picture" test -s "$TMP/isolinux/splash.png"
@@ -31,7 +31,7 @@ if [[ -n "${SUEPOS_SHOTS:-}" ]]; then
       -monitor "unix:$TMP/$1,server,nowait" -nic none -cdrom "$ISO" "${@:3}" </dev/null >/dev/null 2>&1 &
     sleep "$2"; "$REPO/image/vm-screen.py" "$TMP/$1" shot "$SUEPOS_SHOTS/menu-$1.png"
   }
-  fw="$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/qemu/ovmf-x86_64-4m-code.bin 2>/dev/null | head -1)"
+  for fw in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/qemu/ovmf-x86_64-4m-code.bin; do [[ -f "$fw" ]] && break; done
   look uefi 25 -drive "if=pflash,format=raw,readonly=on,file=$fw" & uefi=$!
   look bios 12 & bios=$!
   { wait "$uefi" && wait "$bios"; } || { echo "✗ Couldn't take the pictures"; FAILED=1; }
