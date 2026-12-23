@@ -11,7 +11,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ISO="${1:-$(newest_iso "$REPO")}"
 [[ -f "$ISO" ]] || { echo "✗ No ISO found. Build one with image/build.sh" >&2; exit 1; }
 TMP="$(mktemp -d)"
-trap 'kill $(jobs -p) 2>/dev/null; chmod -R u+w "$TMP"; rm -rf "$TMP"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null || true; chmod -R u+w "$TMP"; rm -rf "$TMP"' EXIT
 FAILED=0
 check() { if "${@:2}"; then echo "  ✓ $1"; else echo "  ✗ $1"; FAILED=1; fi; }
 none() { ! grep -r -n -I -i "$@"; }

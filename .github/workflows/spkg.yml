@@ -83,6 +83,7 @@ jobs:
       - name: Look at its boot menus
         run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-bootmenu.sh
       - name: Install it, test the theme and undo
+        if: ${{ !cancelled() }}
         run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-install.sh
       - name: Screenshots in the log (temporary)
         if: always()
