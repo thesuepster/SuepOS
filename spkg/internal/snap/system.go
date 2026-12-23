@@ -399,7 +399,7 @@ func swap(a, b string) error {
 }
 
 func undoReason(x *Snapshot) string {
-	if what, ok := strings.CutPrefix(x.Reason, "Before: "); ok && x.Kind != Manual {
+	if what, ok := strings.CutPrefix(x.Reason, "Before: "); ok && x.Kind == Change {
 		return "Before: undoing " + what
 	}
 	return fmt.Sprintf("Before: going back to snapshot %d", x.Num)
