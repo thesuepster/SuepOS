@@ -217,6 +217,11 @@ def write_includes(cfg: dict, work: Path) -> None:
     # The theme adds its colors and fonts to the same file (phosphor-system).
     write(inc / "etc/xdg/kdeglobals", ini({"General": {
         "TerminalApplication": term, "TerminalService": f"org.kde.{term}.desktop"}}))
+    # Several KDE programs also claim web links, and which one wins is chance.
+    if "firefox-esr" in cfg["desktop"]["packages"]:
+        web = ("x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml")
+        write(inc / "etc/xdg/mimeapps.list", ini({
+            "Default Applications": {t: "firefox-esr.desktop" for t in web}}))
     baloo = cfg.get("trim", {}).get("baloo", "off")
     write(inc / "etc/xdg/baloofilerc", ini({
         "Basic Settings": {"Indexing-Enabled": "false" if baloo == "off" else "true"},

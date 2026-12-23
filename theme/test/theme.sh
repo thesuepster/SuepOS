@@ -91,6 +91,8 @@ case "$(cat "$STATE/stage" 2>/dev/null || echo 1)" in
   most "CPU when idle, percent" "$(cpu_percent 20)" "$MAX_IDLE_CPU"
   ps -eo rss,comm --sort=-rss | head -9 | awk 'NR>1 {printf "      %4d MB  %s\n", $1/1024, $2}'
   empty "no errors from the theme's own files" "$(journalctl -b --no-pager -o cat | grep -E 'org\.suepos\.|eventhorizon' | grep -v -i 'binding loop' | grep -i -E 'error|cannot|failed' | head)"
+  is "web links open in Firefox" "$(me xdg-mime query default x-scheme-handler/https)" "firefox-esr.desktop"
+  grep -l 'x-scheme-handler/http' /usr/share/applications/*.desktop | sed 's|.*/|      also claims them: |'
   t "the terminal starts" me systemd-run --user --collect konsole --workdir "/home/$USERNAME"
   sleep 8; shot terminal
   me systemd-run --user --collect kinfocenter kcm_about-distro >/dev/null 2>&1; sleep 10; shot about
