@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=SuepOS
+Comment=Low hums and soft blips
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

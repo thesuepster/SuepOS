@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SuepOS Event Horizon (@name@)
+Description=Stars fall in, and a black hole's disk lights up as the system starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/suepos-@mode@
+ScriptFile=/usr/share/plymouth/themes/suepos-@mode@/suepos.script

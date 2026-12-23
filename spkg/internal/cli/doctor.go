@@ -61,7 +61,7 @@ func (a *app) doctor() int {
 	}
 	marks := map[string]ui.Cell{
 		"ok": {Text: "✓", Style: ui.Good}, "info": {Text: "·", Style: ui.Dim},
-		"warn": {Text: "!", Style: ui.Amber}, "fail": {Text: "✗", Style: ui.Bad},
+		"warn": {Text: "!", Style: ui.Accent}, "fail": {Text: "✗", Style: ui.Bad},
 	}
 	var rows [][]ui.Cell
 	for _, c := range checks {

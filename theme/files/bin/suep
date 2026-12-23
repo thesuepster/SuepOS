@@ -1,0 +1,23 @@
+#!/bin/sh
+# suep: the SuepOS command. Each subcommand is a program in /usr/libexec/suep.
+dir=/usr/libexec/suep
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  phosphor) exec "$dir/$cmd" "$@" ;;
+  version|--version) . /etc/os-release; echo "$PRETTY_NAME" ;;
+  help|--help|-h)
+    cat <<EOF
+suep: SuepOS settings from the terminal
+
+  suep phosphor                     show the color mode in use
+  suep phosphor amber|green|blue    change it everywhere: desktop, terminal,
+                                    login, boot splash and boot menu
+  suep phosphor --light | --dark    light or dark desktop
+  suep version
+
+For packages and snapshots, see spkg.
+EOF
+    ;;
+  *) echo "suep: there is no \"$cmd\" command. Try: suep help" >&2; exit 2 ;;
+esac

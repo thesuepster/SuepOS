@@ -1,0 +1,43 @@
+# The phosphor modes. Everything the theme colors comes from here.
+#
+# disk is the temperature of the hottest gas around the black hole, in kelvin.
+# It gives the disk its real color: see render/blackhole.py.
+
+[amber]
+name    = "Amber"
+disk    = 3000
+accent  = "#ffb000"
+bright  = "#ffd27a"
+text    = "#f5d9a8"
+dim     = "#a5803f"
+line    = "#4a3410"
+bg      = "#0a0806"
+panel   = "#14100a"
+raised  = "#1f180d"
+paper   = { accent = "#a85f00", bright = "#7a4300", text = "#2e2110", dim = "#7d6744", line = "#d8c6a2", bg = "#fbf5e9", panel = "#f3ead8", raised = "#eadfc8" }
+
+[green]
+name    = "Green"
+disk    = 6300
+accent  = "#3dff7a"
+bright  = "#a6ffc0"
+text    = "#c4f2cf"
+dim     = "#4f9a66"
+line    = "#143f22"
+bg      = "#050a07"
+panel   = "#0a130d"
+raised  = "#0f1e14"
+paper   = { accent = "#0c7a34", bright = "#07541f", text = "#122a19", dim = "#4d7059", line = "#b9d3bf", bg = "#f1f8f1", panel = "#e5f0e6", raised = "#d8e7da" }
+
+[blue]
+name    = "Blue"
+disk    = 15000
+accent  = "#52b7ff"
+bright  = "#b5e0ff"
+text    = "#c8e2f7"
+dim     = "#4f86ad"
+line    = "#143650"
+bg      = "#05080c"
+panel   = "#0a1119"
+raised  = "#101b27"
+paper   = { accent = "#0a64a8", bright = "#064578", text = "#10222f", dim = "#4c6a80", line = "#b8cfe0", bg = "#f0f6fb", panel = "#e3edf5", raised = "#d5e3ee" }

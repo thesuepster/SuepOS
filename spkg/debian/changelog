@@ -1,3 +1,9 @@
+spkg (3.2.0) andromeda; urgency=medium
+
+  * Colors follow the phosphor mode picked with "suep phosphor".
+
+ -- suep <293023976+thesuepster@users.noreply.github.com>  Wed, 23 Dec 2026 20:00:00 +0000
+
 spkg (3.1.0) andromeda; urgency=medium
 
   * One snapshot before every change, whether spkg, plain apt or

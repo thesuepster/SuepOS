@@ -34,6 +34,7 @@ if findmnt -no OPTIONS --target "$(dirname "$WORK")" 2>/dev/null | grep -qw node
 fi
 
 "$REPO/spkg/build.sh"
+"$REPO/theme/build.sh"
 
 sudo mkdir -p "$WORK"
 cd "$WORK"

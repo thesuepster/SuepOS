@@ -5,6 +5,12 @@ under a short comment header. config_files() returns {path: text}, with paths
 relative to /etc/calamares.
 """
 import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "theme"))
+import make as theme  # noqa: E402  (theme/make.py: the colors)
 
 HEADER = "# Generated from suepos.toml by image/calamares.py. Do not edit.\n"
 
@@ -75,14 +81,20 @@ def config_files(cfg: dict) -> dict[str, str]:
         "quit-at-end": False,
     })
 
+    look = theme.Look(cfg["theme"]["phosphor"])
+    for f in (HERE / "calamares/branding").iterdir():
+        files[f"branding/{slug}/{f.name}"] = look.fill(
+            f.read_text(), title=f"{name} {version} \u00b7 {codename.upper()}",
+            branding=f"/etc/calamares/branding/{slug}")
+
     files[f"branding/{slug}/branding.desc"] = dump({
         "componentName": slug,
         "welcomeStyleCalamares": False,
         "welcomeExpandingLogo": True,
         "windowExpanding": "normal",
-        "windowSize": "900px,640px",
+        "windowSize": "1000px,680px",
         "windowPlacement": "center",
-        "sidebar": "widget",
+        "sidebar": "qml",
         "navigation": "widget",
         "strings": {
             "productName": name,
@@ -98,17 +110,17 @@ def config_files(cfg: dict) -> dict[str, str]:
             "releaseNotesUrl": br["support_url"],
         },
         "images": {
-            "productLogo": "logo.png",
-            "productIcon": "logo.png",
+            "productLogo": "wordmark.png",
+            "productIcon": "icon.png",
             "productWelcome": "welcome.png",
         },
-        "slideshow": ["slide.png"],
-        "slideshowAPI": 1,
+        "slideshow": "show.qml",
+        "slideshowAPI": 2,
         "style": {
-            "sidebarBackground": br["background"],
-            "sidebarText": br["accent"],
-            "sidebarTextCurrent": br["background"],
-            "sidebarBackgroundCurrent": br["accent"],
+            "SidebarBackground": look.panel,
+            "SidebarText": look.dim,
+            "SidebarTextCurrent": look.bg,
+            "SidebarBackgroundCurrent": look.accent,
         },
     })
 
@@ -226,7 +238,7 @@ def config_files(cfg: dict) -> dict[str, str]:
             "GRUB_TIMEOUT": 5,
             "GRUB_DEFAULT": "0",
             "GRUB_DISABLE_SUBMENU": True,
-            "GRUB_TERMINAL_OUTPUT": "console",
+            "GRUB_TERMINAL_OUTPUT": "gfxterm",
             "GRUB_DISABLE_RECOVERY": False,
         },
     })

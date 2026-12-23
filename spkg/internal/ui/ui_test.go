@@ -25,3 +25,15 @@ func TestCleanDropsEscapes(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestPaletteColors(t *testing.T) {
+	a, d, ti := Accent, Dim, Title
+	defer func() { Accent, Dim, Title = a, d, ti }()
+	usePalette("mode=green\naccent=#33ff66\ndim=oops\n")
+	if Accent != "38;2;51;255;102" || Title != "1;38;2;51;255;102" {
+		t.Errorf("accent %q, title %q", Accent, Title)
+	}
+	if Dim != d {
+		t.Errorf("a broken line changed dim to %q", Dim)
+	}
+}

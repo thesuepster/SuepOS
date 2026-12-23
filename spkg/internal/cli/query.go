@@ -104,7 +104,7 @@ func hitRow(p pkg.Package) []ui.Cell {
 		mark = ui.Cell{Text: "✓", Style: ui.Good}
 		ver.Text = p.Installed
 		if p.Candidate != "" && p.Candidate != p.Installed {
-			mark = ui.Cell{Text: "↑", Style: ui.Amber}
+			mark = ui.Cell{Text: "↑", Style: ui.Accent}
 			ver.Text = p.Installed + " → " + p.Candidate
 		}
 	}
@@ -112,7 +112,7 @@ func hitRow(p pkg.Package) []ui.Cell {
 	if p.Title != "" && !strings.EqualFold(p.Title, p.Name) {
 		sum = p.Title + ": " + sum
 	}
-	return []ui.Cell{mark, {Text: p.Name, Style: ui.Bright}, ver, {Text: repoName(p), Style: ui.Amber}, {Text: sum, Style: ui.Dim}}
+	return []ui.Cell{mark, {Text: p.Name, Style: ui.Bright}, ver, {Text: repoName(p), Style: ui.Accent}, {Text: sum, Style: ui.Dim}}
 }
 
 func repoName(p pkg.Package) string {
@@ -196,7 +196,7 @@ func (a *app) showInfo(d *pkg.Details) {
 		add("Installed", state, ui.Good)
 		add("Version", d.Installed, "")
 		if d.Candidate != "" && d.Candidate != d.Installed {
-			add("Update", d.Candidate+" from "+repoName(d.Package), ui.Amber)
+			add("Update", d.Candidate+" from "+repoName(d.Package), ui.Accent)
 		}
 	} else {
 		add("Installed", "no", "")
@@ -206,7 +206,7 @@ func (a *app) showInfo(d *pkg.Details) {
 	if d.Source == pkg.APT && d.IsInstalled {
 		from = d.InstalledRepo
 	}
-	add("From", from, ui.Amber)
+	add("From", from, ui.Accent)
 	add("Size", d.InstalledSize, "")
 	add("Section", d.Section, "")
 	add("Website", d.Homepage, "")
@@ -273,7 +273,7 @@ func (a *app) history() int {
 			by = "by " + e.By
 		}
 		rows = append(rows, []ui.Cell{{Text: mark, Style: style}, {Text: when(e.Start), Style: ui.Dim},
-			{Text: e.ID, Style: ui.Amber}, {Text: firstOf(history.Summary(e.Changes), "nothing changed: "+e.Command)}, {Text: by, Style: ui.Dim}})
+			{Text: e.ID, Style: ui.Accent}, {Text: firstOf(history.Summary(e.Changes), "nothing changed: "+e.Command)}, {Text: by, Style: ui.Dim}})
 	}
 	a.out.Panel("HISTORY", a.out.Table(rows))
 	if total > len(entries) {
@@ -290,9 +290,9 @@ func statusMark(s history.Status) (string, ui.Style) {
 	case history.OK:
 		return "✓", ui.Good
 	case history.Running:
-		return "…", ui.Amber
+		return "…", ui.Accent
 	case history.Partial:
-		return "!", ui.Amber
+		return "!", ui.Accent
 	}
 	return "✗", ui.Bad
 }

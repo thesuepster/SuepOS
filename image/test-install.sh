@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Install the newest ISO onto a virtual disk with the real installer, clicking
-# through it like a person would, then start the installed system and test
-# snapshots and `spkg undo` on it, restarts included. Nothing is kept.
+# through it like a person would. Then start the installed system twice, each time
+# from a fresh copy: once to test the theme from boot to desktop, once to test
+# snapshots and `spkg undo`, restarts included. Nothing is kept.
 #
 #     image/test-install.sh [path/to.iso]
 #
-# SUEPOS_SHOTS=dir keeps screenshots of the installer.
+# SUEPOS_SHOTS=dir keeps screenshots of the installer, the boot and the desktop.
 # Needs QEMU with KVM, UEFI firmware (Debian/Ubuntu package: ovmf), and xorriso.
 set -euo pipefail
 
@@ -26,7 +27,7 @@ done
 cp "$VARS" "$TMP/vars.fd"
 
 mkdir "$TMP/cd"
-cp "$REPO/spkg/test/undo.sh" "$REPO/spkg/test/fixture-repo.sh" "$TMP/cd/"
+cp "$REPO/spkg/test/undo.sh" "$REPO/spkg/test/fixture-repo.sh" "$REPO/theme/test/theme.sh" "$TMP/cd/"
 cat > "$TMP/cd/install.sh" <<'EOF'
 #!/bin/bash
 # Runs as root in the live session.
@@ -87,15 +88,16 @@ exec bash "$(dirname "$0")/undo.sh" ${ONLINE:-}
 EOF
 test_cd "$TMP/cd" "$TMP/test.iso"
 live_kernel "$ISO" "$TMP"
-truncate -s 40G "$TMP/disk.img"
+DISK="$TMP/disk.raw"
+truncate -s 40G "$DISK"
 
 vm() { # vm <minutes> <log> <qemu options...>
   local minutes="$1" log="$2"; shift 2
   timeout "${minutes}m" qemu-system-x86_64 \
     -enable-kvm -cpu host -smp "$(nproc)" -m "${SUEPOS_TEST_RAM:-8G}" -machine q35 \
-    -display none -vga virtio -monitor none -nic user,model=virtio-net-pci \
+    -display none -vga virtio -monitor "unix:$TMP/monitor,server,nowait" -nic user,model=virtio-net-pci \
     -drive "if=pflash,format=raw,readonly=on,file=$CODE" -drive "if=pflash,format=raw,file=$TMP/vars.fd" \
-    -drive "if=none,id=hd,format=raw,file=$TMP/disk.img,cache=unsafe,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=1 \
+    -drive "if=none,id=hd,format=${DISK##*.},file=$DISK,cache=unsafe,discard=unmap" -device virtio-blk-pci,drive=hd,bootindex=1 \
     -drive "file=$TMP/test.iso,media=cdrom,readonly=on" \
     "${UNIT_ARGS[@]}" "$@" -serial stdio < /dev/null | tee "$log" || echo "✗ The VM didn't finish"
 }
@@ -106,7 +108,26 @@ vm 35 "$TMP/install.log" -no-reboot -drive "file=$ISO,media=cdrom,readonly=on" "
   -virtfs "local,path=$SHOTS,mount_tag=shots,security_model=none"
 grep -q 'INSTALL-EXIT=0' "$TMP/install.log" || { echo "✗ The installation failed"; exit 1; }
 
+# Each test gets the disk and firmware settings as the installer left them.
+cp "$TMP/vars.fd" "$TMP/installed-vars.fd"
+fresh() { DISK="$TMP/$1.qcow2"; qemu-img create -q -f qcow2 -b "$TMP/disk.raw" -F raw "$DISK"; cp "$TMP/installed-vars.fd" "$TMP/vars.fd"; }
+
+echo "■ Starting the installed system and testing the theme on it"
+fresh theme; test_unit theme.sh
+screen() { "$REPO/image/vm-screen.py" "$TMP/monitor" "$@" || echo "✗ Can't reach the VM's screen"; }
+screen watch "$SHOTS" 60 &
+vm 25 "$TMP/theme.log" | while IFS= read -r line; do
+  printf '%s\n' "$line"
+  case "$line" in
+    THEME-SHOT=*) name="${line#THEME-SHOT=}"; screen shot "$SHOTS/theme-${name//[^a-z-]/}.png" ;;
+    THEME-LOGIN*) screen type "correct horse 42" ;;
+    THEME-REBOOT*) mkdir -p "$SHOTS/green"; screen watch "$SHOTS/green" 70 & ;;
+  esac
+done
+grep -q 'THEME-TEST-EXIT=0' "$TMP/theme.log" && echo "■ The theme holds from boot to desktop" || { echo "✗ The theme tests failed"; FAILED=1; }
+
 echo "■ Starting the installed system and testing snapshots on it"
-test_unit installed.sh
+fresh undo; test_unit installed.sh
 vm 30 "$TMP/undo.log"
-grep -q 'UNDO-TEST-EXIT=0' "$TMP/undo.log" && echo "■ spkg undo works on an installed SuepOS" || { echo "✗ The undo tests failed"; exit 1; }
+grep -q 'UNDO-TEST-EXIT=0' "$TMP/undo.log" && echo "■ spkg undo works on an installed SuepOS" || { echo "✗ The undo tests failed"; FAILED=1; }
+exit "${FAILED:-0}"

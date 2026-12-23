@@ -10,18 +10,13 @@
 | `[desktop]` | KDE Plasma (`kde-plasma-desktop`, lighter than `kde-standard`), SDDM, Konsole as the default terminal |
 | `[shell]` | fish as the login shell for every new user (root keeps bash) |
 | `[trim]` | Baloo off, Akonadi purged, Discover's update notifier off |
-| `[branding]` look | Breeze Dark by default, SuepOS wallpaper, login and lock screen, GRUB background, `bgrt` boot splash, the live ISO's boot menu splash; Debian's `desktop-base` theme is purged |
+| `[theme]` | Which phosphor mode SuepOS starts in; see [stage 5](stage-5-theme.md). Debian's `desktop-base` theme is purged |
 | `[installer]` | Calamares: erase-disk install on btrfs with `@`, `@home`, `@log`, `@cache` |
 
 Debian's own files are diverted (`dpkg-divert`), so a `base-files` update
 can't bring back "Debian GNU/Linux". `VERSION_CODENAME` stays `trixie` on
 purpose: third-party repo setup scripts read it to pick their Debian suite.
 The SuepOS codename is in `SUEPOS_CODENAME`.
-
-The artwork in `image/art/` is a placeholder until the Event Horizon theme
-(Stage 5). Following the plan, the black hole only appears at the bookends
-(login and lock screen); the desktop wallpaper is the dark phosphor look,
-with "Powered by Debian" in the corner.
 
 ## How it is built
 
@@ -34,7 +29,7 @@ with "Powered by Debian" in the corner.
   order: trim (purge `[trim].remove`, skipping any that would take a
   package the toml asked for with it), identity + shell + boot splash,
   installer.
-- **Boot menu**: live-build's own templates, copied with the SuepOS splash.
+- **Boot menu**: live-build's own templates, copied and restyled in the theme's colors.
 
 ## The installer
 

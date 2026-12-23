@@ -453,7 +453,7 @@ var actionLook = map[pkg.Action]struct {
 	style ui.Style
 }{
 	pkg.Install: {"+", ui.Good},
-	pkg.Upgrade: {"↑", ui.Amber},
+	pkg.Upgrade: {"↑", ui.Accent},
 	pkg.Remove:  {"-", ui.Bad},
 	pkg.Purge:   {"-", ui.Bad},
 	pkg.Keep:    {"=", ui.Dim},

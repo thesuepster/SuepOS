@@ -1,7 +1,7 @@
 # suepos.toml: the one file that describes SuepOS.
 #
 # image/build.sh reads this and generates a live-build config from it, so the
-# image is never hand-edited. Stage 2 adds the SuepOS identity, KDE Plasma,
+# image is never hand-edited. It covers the SuepOS identity and theme, KDE Plasma,
 # fish, Konsole, a trimmed base and the Calamares installer with btrfs.
 
 [os]
@@ -15,13 +15,11 @@ edition  = "desktop"
 home_url    = "https://suep.org/"
 support_url = "https://github.com/thesuepster/SuepOS"
 bug_url     = "https://github.com/thesuepster/SuepOS/issues"
-accent      = "#ffb000"       # amber phosphor; the full theme comes in Stage 5
-background  = "#0a0806"
-# Placeholder art in image/art/ until the Event Horizon theme (Stage 5).
-# Debian's look (desktop-base) is trimmed below; "Powered by Debian" stays in
-# the corner of the wallpaper.
-look        = "org.kde.breezedark.desktop"   # dark by default
-plymouth    = "bgrt"          # boot splash: the PC maker's logo + a spinner
+
+[theme]
+# Event Horizon, from theme/. Debian's own look (desktop-base) is trimmed below;
+# "Powered by Debian" stays on the login screen, in the installer and in fastfetch.
+phosphor = "amber"            # "amber", "green" or "blue"; `suep phosphor` changes it later
 
 [base]
 distribution  = "trixie"      # Debian 13
@@ -59,7 +57,7 @@ packages = [
   "pipewire-audio",
   "firefox-esr",
   "flatpak",
-  "plymouth-themes",          # provides the bgrt boot splash
+  "fastfetch",
 ]
 
 [shell]
@@ -127,7 +125,7 @@ remotes = [
 [packages]
 # SuepOS's own packages, built from this repo by image/build.sh. Installed
 # systems get updates for them from apt.suep.org.
-own = ["spkg"]
+own = ["spkg", "suepos-theme"]
 # Extra packages installed into the image, on top of a basic Debian system.
 install = [
   "sudo",

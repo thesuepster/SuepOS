@@ -2,12 +2,12 @@
 # Build, sign and upload the SuepOS APT repo (served at https://apt.suep.org).
 # Run it on the Tachyon HOST (not inside the 📦 container):
 #
-#   spkg/build.sh                          # first: build the packages
+#   spkg/build.sh; theme/build.sh          # first: build the packages
 #   apt/scripts/publish.sh                 # build + sign + upload
 #   apt/scripts/publish.sh --no-upload     # build + sign only
 #
 # Every .deb in out/debs/ goes in. To publish a change to a package, raise its
-# version first (spkg/debian/changelog): a version that was published once is
+# version first (debian/changelog in its folder): a version that was published once is
 # never replaced.
 #
 # reprepro and rclone run inside the suepos-build container; signing runs on the

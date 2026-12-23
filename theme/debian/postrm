@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  rm -f /etc/default/grub.d/suepos-theme.cfg /etc/suepos/palette /etc/suepos/login.conf
+  rmdir /etc/suepos 2>/dev/null || true
+  if [ "$1" = remove ]; then
+    if command -v plymouth-set-default-theme >/dev/null; then plymouth-set-default-theme --reset || true; fi
+    if command -v update-initramfs >/dev/null; then update-initramfs -u || true; fi
+    if [ -s /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then
+      grub-mkconfig -o /boot/grub/grub.cfg || true
+    fi
+  fi
+fi
+#DEBHELPER#
