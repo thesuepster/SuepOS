@@ -85,18 +85,21 @@ case "$STAGE" in
   is "it's gone" "$(snaps "$PIN in [x['number'] for x in s]")" "False"
   is "the boot menu lists what's there" "$(grep -c '^menuentry' /.snapshots/grub-snapshots.cfg)" "$(snaps 'len(s)')"
   t "doctor knows about snapshots" 0 bash -c "runuser -u $USERNAME -- spkg doctor | grep Snapshots | grep newest"
-  is "a program that calls dpkg many times gets one snapshot" "$(
-    cat > /home/undo-test/unattended-upgrade <<'P'
+  cat > "$STATE/unattended-upgrade" <<'P'
 import subprocess
-for verb in ("purge", "install", "purge"): subprocess.run(["apt-get", verb, "-y", "st-c++"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for verb in ("purge", "install", "purge"):
+    subprocess.run(["apt-get", verb, "-y", "st-c++"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 P
-    A="$(snaps 's[-1]["number"]')"; python3 /home/undo-test/unattended-upgrade; snaps "[x['reason'] for x in s if x['number'] > $A]")" "['Before: automatic updates']"
+  LAST="$(snaps 's[-1]["number"]')"
+  python3 "$STATE/unattended-upgrade"
+  is "a program that calls dpkg many times gets one snapshot" \
+    "$(snaps "[x['reason'] for x in s if x['number'] > $LAST]")" "['Before: automatic updates']"
 
   if [[ "${1:-}" == --online ]]; then
     phase "Flatpak"
-    A="$(snaps 's[-1]["number"]')"
+    LAST="$(snaps 's[-1]["number"]')"
     t "install a Flatpak" 0 me spkg install -y flatpak:org.gnome.Mines
-    is "gets one snapshot too" "$(snaps "[x['reason'] for x in s if x['number'] > $A]")" "['Before: installing Mines']"
+    is "gets one snapshot too" "$(snaps "[x['reason'] for x in s if x['number'] > $LAST]")" "['Before: installing Mines']"
     me spkg undo -n > "$OUT" 2>&1
     has "which undo would take back" "org.gnome.Mines"
   fi
@@ -110,6 +113,9 @@ P
   has "says what goes" "st-suite"
   t "undo" 0 me spkg undo -y
   cat "$OUT"
+  if grep -q untidy "$OUT"; then bad "it left nothing untidy"; else ok "it left nothing untidy"; fi
+  t "spkg snap still works" 0 me spkg snap
+  has "and says what's coming" "at the next restart"
   t "nothing else can change until the restart" 1 me spkg install -y st-old
   has "and it says why" "waiting for a restart"
   is "the running system is untouched so far" "$(ver st-suite)" "ii1.0"

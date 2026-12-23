@@ -64,7 +64,8 @@ func (s *System) layout() error {
 	} else {
 		s.device = x.device
 	}
-	if x := m["/"]; Booted("/") == 0 && (x.fstype != "btrfs" || x.subvolume != "/"+rootName) {
+	// After an undo and until the restart, the running system isn't @ anymore.
+	if x := m["/"]; Booted("/") == 0 && Pending("/") == nil && (x.fstype != "btrfs" || x.subvolume != "/"+rootName) {
 		return fmt.Errorf("the system isn't running from the btrfs subvolume %s", rootName)
 	}
 	return nil
