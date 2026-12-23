@@ -4,6 +4,8 @@
 #
 #   test/undo.sh [--online]    # --online also installs a Flatpak from Flathub
 #
+# With UNDO_TEST_PASSWORD, the user's password, it also types that into sudo.
+#
 # Runs as root at every start (image/test-install.sh arranges that). Progress is
 # kept in /home, which an undo leaves alone. Ends by powering off, after
 # printing UNDO-TEST-EXIT=<0 or 1>.
@@ -41,11 +43,35 @@ finish() {
 echo; echo "■ Undo test, part $STAGE of 5, on $(. /etc/os-release; echo "$PRETTY_NAME")"
 case "$STAGE" in
 1)
-  # Passwords are typed in real life; nobody is here to do it.
-  echo "$USERNAME ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/zz-undo-test
   "$HERE/fixture-repo.sh" "$REPO" 1
   echo "deb [trusted=yes] file:$REPO ./" > /etc/apt/sources.list.d/undo-test.list
   apt-get update -q >/dev/null 2>&1
+  # Passwords are typed in real life. Do that once; the rest goes without.
+  if [[ -n "${UNDO_TEST_PASSWORD:-}" ]]; then
+    phase "With a password"
+    cat > "$STATE/type.py" <<'P'
+import os, pty, sys, time
+pid, tty = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+answers, seen, all_ = [(b"[Y/n]", b"y"), (b"assword", os.environ["UNDO_TEST_PASSWORD"].encode())], b"", b""
+while True:
+    try:
+        data = os.read(tty, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    seen += data; all_ += data
+    if answers and answers[0][0] in seen:
+        time.sleep(1); os.write(tty, answers.pop(0)[1] + b"\n"); seen = b""
+print(all_.decode(errors="replace"))
+sys.exit(1 if answers else os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
+P
+    t "install, answering its questions" 0 python3 "$STATE/type.py" runuser -u "$USERNAME" -- env HOME="/home/$USERNAME" spkg install st-lib
+    is "it is installed" "$(ver st-lib)" "ii1.0"
+  fi
+  echo "$USERNAME ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/zz-undo-test
   echo "good settings" > /etc/undo-test.conf
   btrfs subvolume create /var/lib/undo-nested >/dev/null; echo kept > /var/lib/undo-nested/file
 
@@ -137,7 +163,8 @@ P
   is "what it was like before is a snapshot" "$(snaps 's[-1]["reason"]')" "Before: undoing installing st-suite"
   t "snapper reads that one too" 0 bash -c 'snapper --no-dbus list | grep -q "undoing installing st-suite"'
   me spkg undo -n > "$OUT" 2>&1
-  has "the next undo goes one further back" "automatic updates"
+  BEFORE="$(snaps '[x["reason"] for x in s if x["kind"]=="change"][-2]')"   # -1 is the one just undone
+  has "the next undo goes one further back" "$BEFORE"
   t "new changes still get snapshots" 0 me spkg install -y st-old
   is "with the next number" "$(snaps 's[-1]["reason"]')" "Before: installing st-old"
   SAVED="$(snaps '[x["number"] for x in s if x["kind"]=="undo"][-1]')"

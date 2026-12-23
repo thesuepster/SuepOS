@@ -82,6 +82,7 @@ cat > /etc/polkit-1/rules.d/00-spkg-test.rules <<R
 polkit.addRule(function(a, s) { if (a.id.indexOf("org.freedesktop.Flatpak.") == 0 && s.user == "$(id -nu 1000)") return "yes"; });
 R
 nm-online -q -t 60 && ONLINE=--online
+export UNDO_TEST_PASSWORD="correct horse 42"
 exec bash "$(dirname "$0")/undo.sh" ${ONLINE:-}
 EOF
 test_cd "$TMP/cd" "$TMP/test.iso"
