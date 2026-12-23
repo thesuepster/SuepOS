@@ -44,7 +44,7 @@ me() {
   done < "/proc/$(pgrep -u "$USERNAME" -x plasmashell | head -1)/environ"
   runuser -u "$USERNAME" -- env -C "/home/$USERNAME" HOME="/home/$USERNAME" SHELL=/usr/bin/fish "${env[@]}" "$@"
 }
-initrd_has() { lsinitramfs "/boot/initrd.img-$(uname -r)" | grep -q "$1"; }
+initrd_has() { lsinitramfs "/boot/initrd.img-$(uname -r)" | grep "$1" >/dev/null; }
 
 boot_is() { # boot_is <mode>
   is "login screen is $1" "$(sed -n 's/^mode=//p' /etc/suepos/login.conf)" "$1"
@@ -55,6 +55,7 @@ boot_is() { # boot_is <mode>
 login_up() {
   t "the login screen is up" wait_for 60 pgrep -f sddm-greeter
   sleep 12
+  empty "without an on-screen keyboard" "$(cat $(pgrep -f sddm-greeter | sed 's|.*|/proc/&/maps|') 2>/dev/null | grep -o 'platforminputcontexts/.*virtualkeyboard.*' | sort -u)"
   empty "without errors in its theme" "$(journalctl -b --no-pager -o cat | grep -E 'sddm-greeter.*(\.qml|Main|BlackHole).*(rror|not |ailed)|file:///usr/share/sddm/themes/suepos' | head)"
 }
 finish() {
@@ -74,8 +75,8 @@ case "$(cat "$STATE/stage" 2>/dev/null || echo 1)" in
   echo "  · Boot: $(systemd-analyze 2>/dev/null | head -1)"
 
   phase "Traces of Debian's own look"
-  is "desktop-base is gone" "$(dpkg-query -W -f='${db:Status-Abbrev}' desktop-base 2>/dev/null | tr -d ' ')" ""
-  empty "none in the boot menu" "$(grep -i 'debian' /boot/grub/grub.cfg)"
+  empty "desktop-base is gone" "$(dpkg-query -W -f='${db:Status-Abbrev}' desktop-base 2>/dev/null | grep '^ii')"
+  empty "none in the boot menu" "$(grep -v '^#' /boot/grub/grub.cfg | grep -i 'debian')"
   empty "none in the login messages" "$(grep -i 'debian' /etc/issue /etc/issue.net)"
   empty "none in the app menu" "$(grep -l -i -E '^(Name|Comment|Icon)=.*debian' /usr/share/applications/*.desktop /usr/share/wayland-sessions/*.desktop 2>/dev/null)"
   echo "  · Pictures that still say Debian (not shown anywhere by default):"

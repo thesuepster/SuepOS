@@ -121,7 +121,7 @@ vm 25 "$TMP/theme.log" | while IFS= read -r line; do
   case "$line" in
     THEME-SHOT=*) name="${line#THEME-SHOT=}"; screen shot "$SHOTS/theme-${name//[^a-z-]/}.png" ;;
     THEME-LOGIN*) screen type "correct horse 42" ;;
-    THEME-REBOOT*) mkdir -p "$SHOTS/green"; screen watch "$SHOTS/green" 70 & ;;
+    THEME-REBOOT*) mkdir -p "$SHOTS/green"; screen watch "$SHOTS/green" 30 & ;;
   esac
 done
 grep -q 'THEME-TEST-EXIT=0' "$TMP/theme.log" && echo "■ The theme holds from boot to desktop" || { echo "✗ The theme tests failed"; FAILED=1; }
