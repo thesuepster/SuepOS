@@ -55,7 +55,7 @@ boot_is() { # boot_is <mode>
 login_up() {
   t "the login screen is up" wait_for 60 pgrep -f sddm-greeter
   sleep 12
-  empty "without an on-screen keyboard" "$(cat $(pgrep -f sddm-greeter | sed 's|.*|/proc/&/maps|') 2>/dev/null | grep -o 'platforminputcontexts/.*virtualkeyboard.*' | sort -u)"
+  empty "without an on-screen keyboard" "$(pgrep -f sddm-greeter | sed 's|.*|/proc/&/maps|' | xargs cat 2>/dev/null | grep -o 'platforminputcontexts/.*virtualkeyboard.*' | sort -u)"
   empty "without errors in its theme" "$(journalctl -b --no-pager -o cat | grep -E 'sddm-greeter.*(\.qml|Main|BlackHole).*(rror|not |ailed)|file:///usr/share/sddm/themes/suepos' | head)"
 }
 finish() {
