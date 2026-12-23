@@ -64,12 +64,12 @@ jobs:
           sudo chmod 666 /dev/kvm
           image/test-vm.sh
       - name: Install it and test undo
-        run: SUEPOS_SHOTS="$PWD/out/shots" image/test-install.sh
+        run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-install.sh
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: installer-screenshots, path: out/shots/, retention-days: 14, if-no-files-found: ignore }
+        with: { name: installer-screenshots, path: "${{ runner.temp }}/shots/", retention-days: 14, if-no-files-found: ignore }
       - name: Screenshots in the log (temporary)
         if: always()
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null
-          for f in out/shots/*.png; do echo "SHOT $(basename $f) $(convert "$f" -resize 640x -colorspace Gray -quality 35 jpg:- | base64 -w0)"; done
+          for f in "$RUNNER_TEMP"/shots/*.png; do echo "SHOT $(basename $f) $(convert "$f" -resize 640x -colorspace Gray -quality 35 jpg:- | base64 -w0)"; done
