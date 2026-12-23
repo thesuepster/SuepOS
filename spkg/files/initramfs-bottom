@@ -1,0 +1,34 @@
+#!/bin/sh
+# Started from a snapshot in the boot menu? Snapshots are read-only, so put a
+# layer in memory on top. The session works normally, the snapshot stays as it
+# is, and changes to the system are gone after a restart. /home is the real one.
+[ "$1" = prereqs ] && exit 0
+
+snapshot=
+# shellcheck disable=SC2013
+for word in $(cat /proc/cmdline); do
+	case "$word" in spkg.snapshot=*) snapshot="${word#*=}" ;; esac
+done
+[ -n "$snapshot" ] || exit 0
+
+. /scripts/functions
+base=/run/spkg/snapshot
+modprobe overlay
+mkdir -p "$base/below" "$base/memory"
+mount -t tmpfs -o mode=0755 tmpfs "$base/memory" || panic "No memory for snapshot $snapshot"
+mkdir "$base/memory/changes" "$base/memory/work"
+mount -n -o move "${rootmnt}" "$base/below" || panic "Can't open snapshot $snapshot"
+mount -t overlay -o "lowerdir=$base/below,upperdir=$base/memory/changes,workdir=$base/memory/work" \
+	overlay "${rootmnt}" || panic "Can't start snapshot $snapshot"
+
+# The system disk's own line would replace this layer.
+while read -r device dir rest; do
+	[ "$dir" = / ] || echo "$device $dir $rest"
+done < "$base/below/etc/fstab" > "${rootmnt}/etc/fstab"
+
+cat >> "${rootmnt}/etc/motd" <<EOF
+
+This is snapshot $snapshot, started from the boot menu. Nothing has changed for
+good: restarting takes you back. To keep it as your system, run: spkg undo
+
+EOF

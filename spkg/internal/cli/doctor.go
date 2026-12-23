@@ -155,11 +155,7 @@ func (a *app) examine() []check {
 		add("History", "ok", plural(n, "transaction")+" recorded", "")
 	}
 
-	if a.apt.Run.Has("snapper") {
-		add("Snapshots", "ok", "snapper is installed", "")
-	} else {
-		add("Snapshots", "info", "not set up yet, so changes can't be undone", "")
-	}
+	out = append(out, a.snapshotCheck())
 	if _, err := os.Stat("/run/reboot-required"); err == nil {
 		add("Restart", "info", "an update takes effect after a restart", "")
 	}

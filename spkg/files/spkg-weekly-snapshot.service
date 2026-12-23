@@ -1,0 +1,9 @@
+[Unit]
+Description=Make the weekly snapshot
+Documentation=man:spkg(1)
+ConditionPathExists=/etc/snapper/configs/root
+ConditionKernelCommandLine=!spkg.snapshot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/spkg/snapshot weekly

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Keep this snapshot?
+Comment=Asks whether to keep a snapshot started from the boot menu
+Exec=/usr/libexec/spkg/snapshot-prompt
+Icon=edit-undo
+NoDisplay=true
+Terminal=false

@@ -1,0 +1,5 @@
+# Admins can look at snapshots, and spkg can make one before a change, without
+# a password. Going back to one, pinning and deleting still ask for it.
+%sudo ALL=(root) NOPASSWD: /usr/libexec/spkg/snapshot list, \
+  /usr/libexec/spkg/snapshot changes *, \
+  /usr/libexec/spkg/snapshot create *

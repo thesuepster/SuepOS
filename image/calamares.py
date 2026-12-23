@@ -29,6 +29,10 @@ BOOT_PREP = (
     "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y grub-pc; fi"
 )
 
+# Turns snapshots on in the new system. Comes after the last package change, so
+# that one doesn't get a snapshot full of installer leftovers.
+SNAPSHOTS = "/usr/libexec/spkg/snapshot setup"
+
 
 def dump(data: dict) -> str:
     return HEADER + json.dumps(data, indent=2, ensure_ascii=False) + "\n"
@@ -40,11 +44,13 @@ def config_files(cfg: dict) -> dict[str, str]:
     codename = o["codename"].capitalize()
     slug = o["name"].lower()
     files: dict[str, str] = {}
+    snapshots = cfg.get("snapshots", {}).get("enabled", False)
 
     files["settings.conf"] = dump({
         "modules-search": ["local"],
         "instances": [
             {"id": "bootprep", "module": "shellprocess", "config": "shellprocess-bootprep.conf"},
+            {"id": "snapshots", "module": "shellprocess", "config": "shellprocess-snapshots.conf"},
             {"id": "cleanup", "module": "shellprocess", "config": "shellprocess-cleanup.conf"},
         ],
         "sequence": [
@@ -53,7 +59,8 @@ def config_files(cfg: dict) -> dict[str, str]:
                 "partition", "mount", "unpackfs", "machineid", "fstab", "locale",
                 "keyboard", "localecfg", "users", "displaymanager", "networkcfg",
                 "hwclock", "shellprocess@bootprep", "grubcfg", "bootloader",
-                "packages", "shellprocess@cleanup", "initramfscfg", "initramfs",
+                "packages", "shellprocess@cleanup",
+                *(["shellprocess@snapshots"] if snapshots else []), "initramfscfg", "initramfs",
                 "umount",
             ]},
             {"show": ["finished"]},
@@ -203,6 +210,12 @@ def config_files(cfg: dict) -> dict[str, str]:
         "dontChroot": False,
         "timeout": 900,
         "script": [{"command": BOOT_PREP, "timeout": 900}],
+    })
+
+    files["modules/shellprocess-snapshots.conf"] = dump({
+        "dontChroot": False,
+        "timeout": 60,
+        "script": [SNAPSHOTS],
     })
 
     files["modules/grubcfg.conf"] = dump({

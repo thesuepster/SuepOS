@@ -48,8 +48,45 @@ Remove dependencies and Flatpak runtimes nothing needs anymore.
 Show what was installed, updated and removed, and when. Changes made outside
 spkg are included and labeled.
 .TP
+.BR undo " [\fInumber\fR]"
+Take back the last change: the system goes back to the snapshot made before it.
+With a number, go back to that snapshot. See
+.BR SNAPSHOTS .
+.TP
+.B snap
+List the snapshots: number, date, what each was made before, and how much disk
+space only that snapshot still uses.
+.TP
+.BR "snap new" " [\fIreason\fR]"
+Make a snapshot yourself. It is pinned.
+.TP
+.BI "snap pin" " numbers" "\fR, \fP" "snap unpin" " numbers"
+Keep snapshots for good, or let them be tidied away again.
+.TP
+.BI "snap delete" " numbers"
+Delete snapshots.
+.TP
 .B doctor
 Check repos, locks, broken or held packages, Flatpak remotes and disk space.
+.SH SNAPSHOTS
+On an installed SuepOS, one snapshot of the system is made before every change,
+also when plain
+.B apt
+or automatic updates make it. The last 10 are kept, plus one weekly snapshot
+and the pinned ones.
+.PP
+A snapshot holds everything except /home, /var/log and /var/cache. Going back
+to one therefore leaves your own files alone, but takes back every other change
+to the system since then, including settings in /etc and data that services keep
+in /var/lib.
+.PP
+An undo takes effect at the next restart. The system as it was is kept as a
+snapshot too, so an undo can be undone.
+.PP
+If the system no longer starts, pick a snapshot in the boot menu. That session
+is a trial: changes to the system are gone after a restart. Run
+.B spkg undo
+in it to keep the snapshot as your system.
 .SH OPTIONS
 .TP
 .BR \-\-apt ", " \-\-flatpak
@@ -125,8 +162,12 @@ Turn colors off.
 .I ~/.local/state/spkg/history.jsonl
 Your transaction history.
 .TP
+.I /.snapshots
+The snapshots, in snapper's format.
+.TP
 .I /var/log/apt/history.log
 APT's log, read for changes made outside spkg.
 .SH SEE ALSO
+.BR snapper (8),
 .BR apt-get (8),
 .BR flatpak (1)

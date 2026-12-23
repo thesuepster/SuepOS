@@ -41,6 +41,7 @@ type transaction struct {
 	id       string
 	declined bool
 	stopped  bool // Ctrl+C
+	snapshot int  // the one made before it, if any
 }
 
 func (t *transaction) add(name string, src pkg.Source, status, detail string) {
@@ -79,7 +80,14 @@ func splitSource(name string, def pkg.Source) (string, pkg.Source) {
 // earlier run was cut off halfway.
 func (t *transaction) prepare() bool {
 	a := t.app
-	if a.dryRun || a.source == pkg.Flatpak {
+	if a.dryRun {
+		return true
+	}
+	if why := a.temporary(); why != "" {
+		t.add("spkg", "", failed, why)
+		return false
+	}
+	if a.source == pkg.Flatpak {
 		return true
 	}
 	stop := func(why string) bool {
@@ -582,6 +590,9 @@ func (t *transaction) apply() {
 			}
 			continue
 		}
+		if p.Source == pkg.Flatpak { // APT's hook makes its own
+			t.app.snapshotBefore(t.id, entry.Reason)
+		}
 		err := t.backend(p.Source).Apply(p, pkg.Tag{ID: t.id, Reason: entry.Reason})
 		ok := t.check(p, err)
 		happened = append(happened, ok...)
@@ -613,6 +624,9 @@ func (t *transaction) apply() {
 		t.out.Warn(fmt.Sprintf("Couldn't write to the history: %v", err))
 	}
 	t.changes = happened
+	if len(happened) > 0 && !t.stopped {
+		t.noteSnapshot()
+	}
 }
 
 // check compares the plan with what is really installed now, instead of
@@ -681,7 +695,7 @@ func (t *transaction) finish() int {
 		code = exitInterrupt
 	}
 	if t.json {
-		t.emit(map[string]any{"schema": Schema, "id": t.id, "dry_run": t.dryRun, "ok": code == exitOK,
+		t.emit(map[string]any{"schema": Schema, "id": t.id, "snapshot": t.snapshot, "dry_run": t.dryRun, "ok": code == exitOK,
 			"changes": append([]pkg.Change{}, t.changes...), "kept_back": append([]pkg.Change{}, t.keptBack...),
 			"results": append([]outcome{}, t.outcomes...)})
 		return code
@@ -707,6 +721,9 @@ func (t *transaction) finish() int {
 	switch {
 	case t.id != "" && count[failed] == 0 && !t.stopped:
 		t.out.Success("Done: " + history.Summary(t.changes))
+		if t.snapshot > 0 {
+			t.out.Note("Not what you wanted? Take it back with: spkg undo")
+		}
 	case t.id != "":
 		t.out.Printf("  %d done, %d failed. Details: spkg history %s\n", count[done], count[failed], t.id)
 	case len(t.outcomes) == 0 && len(t.changes) == 0 && code == exitOK:

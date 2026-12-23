@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs at desktop login. When this session was started from a snapshot, ask
+# whether to keep it. Otherwise it's done right away.
+grep -q 'spkg\.snapshot=' /proc/cmdline || exit 0
+exec x-terminal-emulator -e sh -c 'spkg undo; printf "\nPress Enter to close this window. "; read -r _'

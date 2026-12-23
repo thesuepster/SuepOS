@@ -1,0 +1,22 @@
+#!/bin/sh
+# Adds the snapshots to the boot menu. The list itself is a separate file next
+# to the snapshots, which spkg keeps current, so this only has to run once.
+set -e
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+
+# Inode 256 is the top of a btrfs subvolume.
+[ "$(stat -c %i /.snapshots 2>/dev/null)" = 256 ] || exit 0
+[ "$(${grub_probe:-grub-probe} --target=fs /.snapshots 2>/dev/null)" = btrfs ] || exit 0
+# Never let this stop the rest of the menu from being written.
+device="$(${grub_probe:-grub-probe} --target=device /.snapshots)" && [ -n "$device" ] || exit 0
+access="$(prepare_grub_to_access_device "$device")" || exit 0
+echo "Found snapshots, managed by spkg" >&2
+
+echo "$access"
+cat <<'EOF'
+if [ -s /@snapshots/grub-snapshots.cfg ]; then
+  submenu 'Snapshots: start the system as it was before a change' --class suepos --id spkg-snapshots {
+    source /@snapshots/grub-snapshots.cfg
+  }
+fi
+EOF
