@@ -6,11 +6,12 @@ user=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^username=//p' | tail -n1)
 [ -n "$user" ] || user=user
 getent passwd "$user" >/dev/null || { echo "live user $user not found"; exit 0; }
 
-# Autologin straight into Plasma (Wayland if it's there, else X11).
+# Autologin straight into Plasma (Wayland if it's there, else X11). Relogin: if
+# that session ever ends, start a new one rather than ask for a password nobody knows.
 session=plasma.desktop
 [ -e /usr/share/wayland-sessions/plasma.desktop ] || session=plasmax11.desktop
 mkdir -p /etc/sddm.conf.d
-printf '[Autologin]\nUser=%s\nSession=%s\n' "$user" "$session" > /etc/sddm.conf.d/zz-suepos-live.conf
+printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=true\n' "$user" "$session" > /etc/sddm.conf.d/zz-suepos-live.conf
 
 # Name the live user after SuepOS (live-config calls it "Debian Live user").
 chfn -f "$(. /etc/os-release; echo "$NAME") Live User" "$user" || true
