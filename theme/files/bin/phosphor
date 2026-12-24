@@ -1,7 +1,10 @@
 #!/bin/bash
 # suep phosphor: change the color mode. Your own desktop changes right away; the
 # login screen, boot splash and boot menu belong to the whole system, so that part
-# asks for your password.
+# goes through a separate program that runs as root.
+#
+# --follow-wallpaper is for suepos-follow-wallpaper.service, which runs it when
+# Plasma saves its settings: a newly chosen SuepOS wallpaper sets the mode.
 set -u
 modes="amber green blue"
 system=/usr/libexec/suep/phosphor-system
@@ -15,19 +18,60 @@ Usage: suep phosphor [amber|green|blue] [--light|--dark] [--desktop-only]
 EOF
 }
 
-mode="" shade="" only=""
+mode="" shade="" only="" follow=""
 for a in "$@"; do
   case "$a" in
     amber|green|blue) mode="$a" ;;
     --light) shade=light ;;
     --dark) shade=dark ;;
     --desktop-only) only=1 ;;
+    --follow-wallpaper) follow=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "suep phosphor: \"$a\" isn't a mode. Pick one of: $modes" >&2; exit 2 ;;
   esac
 done
 if [ "$(id -u)" = 0 ]; then
   echo "suep phosphor: run this as yourself, without sudo. It asks when it needs to." >&2; exit 2
+fi
+
+# One change at a time, so following the wallpaper never meets a change half done.
+exec 9> "${XDG_RUNTIME_DIR:-$HOME}/.suepos-phosphor.lock"
+flock 9
+
+# --- the wallpaper ---------------------------------------------------------------
+state="${XDG_STATE_HOME:-$HOME/.local/state}/suepos"
+# The picture on every screen, as Plasma saved it. It saves a little late.
+pictures() {
+  sed -n 's/^Image=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
+    | sed 's|^file://||; s|/contents/images/[^/]*$||; s|/*$||' | sort -u
+}
+# our_picture <path>: is it one of SuepOS's? Then says so in family, paper_mode and paper_shade.
+our_picture() {
+  [[ "$1" =~ ^/usr/share/wallpapers/(Andromeda|BlackHole)-(Amber|Green|Blue)(-Light)?$ ]] || return 1
+  family="${BASH_REMATCH[1]}" paper_mode="${BASH_REMATCH[2],,}" paper_shade=""
+  # The black hole goes with a light desktop as well as with a dark one.
+  if [ "$family" = Andromeda ]; then paper_shade=dark; [ -z "${BASH_REMATCH[3]}" ] || paper_shade=light; fi
+}
+remember() { mkdir -p "$state" && printf '%s\n' "$1" > "$state/wallpaper"; }
+
+showing="$(pictures)"
+family="" paper_mode="" paper_shade=""
+if [ -n "$follow" ]; then
+  # Right after a change of our own the file can still name the picture before it.
+  if [ -f "$state/before" ] && [ "$showing" = "$(cat "$state/before")" ] \
+     && [ $(($(date +%s) - $(stat -c %Y "$state/before"))) -lt 30 ]; then exit 0; fi
+  rm -f "$state/before"
+  new="$(comm -23 <(printf '%s\n' "$showing") <(sort -u "$state/wallpaper" 2>/dev/null))"
+  remember "$showing"
+  while IFS= read -r p; do our_picture "$p" && break; done <<< "$new"
+  [ -n "$family" ] || exit 0                 # nothing new, or a picture of your own
+  mode="$paper_mode" shade="$paper_shade"
+else
+  # Only if every screen shows one of ours. Your own picture stays.
+  while IFS= read -r p; do
+    [ -n "$p" ] || { family=Andromeda; continue; }
+    our_picture "$p" || { family=""; break; }
+  done <<< "$showing"
 fi
 
 # What is in use now.
@@ -54,6 +98,7 @@ else
 fi
 say() { printf '%s■%s %s\n' "$on" "$off" "$*"; }
 
+if [ -n "$follow" ] && [ "$mode" = "$now_mode" ] && [ "$shade" = "$now_shade" ]; then exit 0; fi
 if [ $# = 0 ]; then
   say "Phosphor mode: $now_mode ($now_shade)"
   [ -z "$system_mode" ] || [ "$system_mode" = "$now_mode" ] || echo "  Login and boot: $system_mode"
@@ -72,12 +117,15 @@ if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
   else
     say "The desktop didn't take the new colors"; failed=1
   fi
-  # Wallpaper: only if it's one of ours. Your own picture stays.
-  current="$(sed -n 's/^Image=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null | tail -n1)"
-  case "$current" in
-    *SuepOS-BlackHole-*) plasma-apply-wallpaperimage "/usr/share/wallpapers/SuepOS-BlackHole-$name" >/dev/null 2>&1 ;;
-    ""|*SuepOS-*) plasma-apply-wallpaperimage "/usr/share/wallpapers/SuepOS-$name" >/dev/null 2>&1 ;;
-  esac
+  if [ -n "$family" ]; then
+    paper="/usr/share/wallpapers/$family-$name"
+    [ "$family$shade" = Andromedalight ] && paper="$paper-Light"
+    if [ "$showing" != "$paper" ]; then
+      remember "$paper"
+      printf '%s\n' "$showing" > "$state/before"
+      plasma-apply-wallpaperimage "$paper" >/dev/null 2>&1
+    fi
+  fi
 else
   kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "$id" || failed=1
   say "Desktop: $mode, $shade (from your next login)"
@@ -86,14 +134,14 @@ fi
 # Lock screen, again only if it still shows a SuepOS picture.
 lock=(--file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image)
 case "$(get "${lock[@]}")" in
-  ""|*SuepOS-*) kwriteconfig6 "${lock[@]}" "/usr/share/wallpapers/SuepOS-BlackHole-$name" ;;
+  ""|/usr/share/wallpapers/BlackHole-*) kwriteconfig6 "${lock[@]}" "/usr/share/wallpapers/BlackHole-$name" ;;
 esac
 
 # Konsole: new windows, then the ones already open.
 case "$(get --file konsolerc --group "Desktop Entry" --key DefaultProfile)" in
   ""|EventHorizon*)
     kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$scheme.profile"
-    title="SuepOS $name"; [ "$shade" = light ] && title="$title Light"
+    title="Andromeda $name"; [ "$shade" = light ] && title="$title Light"
     if command -v busctl >/dev/null; then
       for k in $(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.kde\.konsole/ {print $1}'); do
         for s in $(busctl --user tree --list "$k" 2>/dev/null | grep -E '^/Sessions/[0-9]+$'); do
@@ -105,10 +153,30 @@ case "$(get --file konsolerc --group "Desktop Entry" --key DefaultProfile)" in
   *) say "Konsole uses a profile of your own, so it stays as it is" ;;
 esac
 
-if [ -n "$only" ] || [ -z "$mode_given" ] || [ "$system_mode" = "$mode" ]; then exit "$failed"; fi
+flock -u 9
+recolor_system=1
+if [ -n "$only" ] || [ -z "$mode_given" ] || [ "$system_mode" = "$mode" ]; then recolor_system=""; fi
+free=""                                      # allowed without a password
+if [ -n "$recolor_system" ] && pkcheck --action-id org.suepos.phosphor --process $$ >/dev/null 2>&1; then free=1; fi
 
-say "Login and boot belong to the whole system, so this may ask for your password"
-if command -v sudo >/dev/null && { [ -t 0 ] || sudo -n true 2>/dev/null; }; then ask=sudo; else ask=pkexec; fi
+if [ -n "$follow" ]; then
+  # Never surprise anyone with a password window just for a wallpaper. And it takes
+  # half a minute, so it goes on by itself while the desktop can change again.
+  if [ -n "$recolor_system" ] && [ -n "$free" ]; then
+    systemd-run --user --collect --quiet pkexec "$system" "$mode" || failed=1
+  fi
+  # A wallpaper picked in the meantime.
+  [ "$(pictures)" = "$(cat "$state/wallpaper")" ] || exec "$0" --follow-wallpaper
+  exit "$failed"
+fi
+
+[ -n "$recolor_system" ] || exit "$failed"
+if [ -n "$free" ]; then
+  ask=pkexec
+else
+  say "Login and boot belong to the whole system, so this may ask for your password"
+  if command -v sudo >/dev/null && { [ -t 0 ] || sudo -n true 2>/dev/null; }; then ask=sudo; else ask=pkexec; fi
+fi
 if ! "$ask" "$system" "$mode"; then
   say "Login and boot are still ${system_mode:-as they were}"; failed=1
 fi

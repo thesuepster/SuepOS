@@ -320,7 +320,7 @@ def write_bootloaders(cfg: dict, work: Path) -> None:
             continue
         shutil.rmtree(grub / "live-theme", ignore_errors=True)
         theme.grub_theme(ART, grub / "suepos", look,
-                         f"{o['name']} {o['version']} \u00b7 {o['codename'].upper()} \u00b7 LIVE")
+                         f"{o['name']} {o['version']} \u00b7 LIVE")
         fonts = "\n".join(f"loadfont /boot/grub/suepos/{f.name}" for f in sorted((grub / "suepos").glob("*.pf2")))
         write(grub / "theme.cfg", GRUB_THEME.format(fonts=fonts))
 
@@ -382,7 +382,7 @@ update-initramfs -u -k all
 INSTALLER = r"""
 rm -rf /etc/calamares
 mv /{stage}/calamares /etc/calamares
-systemctl enable suepos-live-session.service
+systemctl enable suepos-live-session.service suepos-live-clock.service
 """
 
 

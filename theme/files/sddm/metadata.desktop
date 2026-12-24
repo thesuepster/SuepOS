@@ -1,7 +1,7 @@
 [SddmGreeterTheme]
 Name=Event Horizon
 Description=SuepOS login screen with a live black hole
-Author=suep
+Author=SuepOS
 License=MIT
 Type=sddm-theme
 Version=1.0

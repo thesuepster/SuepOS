@@ -16,7 +16,7 @@ terminal-height: "80%"
 
 + label {
     left = 12%
-    top = 10%+178
+    top = 10%+100
     width = 76%
     height = 40
     font = "VT323 Regular 32"
@@ -26,9 +26,9 @@ terminal-height: "80%"
 
 + boot_menu {
     left = 12%
-    top = 10%+240
+    top = 10%+160
     width = 76%
-    height = 80%-300
+    height = 80%-220
     item_font = "Space Mono Regular 20"
     item_color = "@text@"
     selected_item_font = "Space Mono Bold 20"

@@ -1,0 +1,13 @@
+# Doesn't hold up the start: without a network it just waits for one. The installer
+# deletes it from the installed system.
+[Unit]
+Description=SuepOS live session time zone
+ConditionKernelCommandLine=boot=live
+After=live-config.service NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/sbin/suepos-live-clock
+
+[Install]
+WantedBy=multi-user.target

@@ -22,10 +22,13 @@ LIVE_ONLY_PACKAGES = [
 
 # Cleans the live-session helpers out of the installed system.
 CLEANUP = (
-    "systemctl disable suepos-live-session.service || true; "
-    "rm -rf /etc/calamares /etc/systemd/system/suepos-live-session.service "
-    "/usr/local/sbin/suepos-live-session /usr/local/bin/suepos-install "
-    "/usr/share/applications/suepos-install.desktop"
+    "systemctl disable suepos-live-session.service suepos-live-clock.service || true; "
+    "rm -rf /etc/calamares /etc/systemd/system/suepos-live-*.service "
+    "/usr/local/sbin/suepos-live-* /usr/local/bin/suepos-install "
+    "/usr/share/applications/suepos-install.desktop; "
+    # The installer lets an empty computer name through, and a system needs one.
+    "if ! grep -q . /etc/hostname; then echo {fallback} > /etc/hostname; "
+    "sed -i 's/^127\\.0\\.1\\.1.*/127.0.1.1\\t{fallback}/' /etc/hosts; fi"
 )
 
 # grub-efi-amd64 ships in the image, so UEFI installs need no network. A BIOS
@@ -84,7 +87,7 @@ def config_files(cfg: dict) -> dict[str, str]:
     look = theme.Look(cfg["theme"]["phosphor"])
     for f in (HERE / "calamares/branding").iterdir():
         files[f"branding/{slug}/{f.name}"] = look.fill(
-            f.read_text(), title=f"{name} {version} \u00b7 {codename.upper()}",
+            f.read_text(), title=f"{name} {version}",
             branding=f"/etc/calamares/branding/{slug}")
 
     files[f"branding/{slug}/branding.desc"] = dump({
@@ -203,12 +206,16 @@ def config_files(cfg: dict) -> dict[str, str]:
         "doAutologin": False,
         "setRootPassword": False,
         "doReusePassword": False,
-        "passwordRequirements": {"minLength": 1, "maxLength": -1},
+        # What "Require strong passwords" asks for. Without the tick, the installer
+        # only warns. The word list comes from cracklib-runtime.
+        "passwordRequirements": {"minLength": 8, "libpwquality": [
+            "minlen=8", "maxrepeat=3", "maxsequence=4"]},
         "allowWeakPasswords": True,
         "allowWeakPasswordsDefault": False,
         "user": {"shell": f"/usr/bin/{sh['default']}", "forbidden_names": ["root"]},
         "hostname": {"location": "EtcFile", "writeHostsFile": True,
-                     "template": cfg["live"]["hostname"],
+                     # Not a valid name, so the installer suggests none and waits.
+                     "template": "^",
                      "forbidden_names": ["localhost"]},
     })
 
@@ -268,7 +275,7 @@ def config_files(cfg: dict) -> dict[str, str]:
     files["modules/shellprocess-cleanup.conf"] = dump({
         "dontChroot": False,
         "timeout": 120,
-        "script": [CLEANUP],
+        "script": [CLEANUP.format(fallback=o["codename"])],
     })
 
     files["modules/initramfs.conf"] = dump({"kernel": "all"})

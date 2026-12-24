@@ -11,10 +11,15 @@ suep phosphor --light           # light desktop; --dark goes back
 suep phosphor blue --desktop-only
 ```
 
+Picking a SuepOS wallpaper does the same: choose "Andromeda Green" or "Black Hole
+Blue" and everything else turns green or blue with it. The light Andromeda
+wallpapers bring the light desktop; the black holes go with either.
+
 The desktop and open Konsole windows change right away. The login screen, boot
-splash and boot menu belong to the whole system, so that part asks for your
-password and takes about half a minute (the splash is packed into the boot
-files). Your own wallpaper and Konsole profile are never replaced.
+splash and boot menu follow by themselves about half a minute later (the splash
+is packed into the boot files). Administrators sitting at the computer need no
+password for that; everybody else does, and for them picking a wallpaper leaves
+login and boot alone. Your own wallpaper and Konsole profile are never replaced.
 
 SuepOS starts in the mode `suepos.toml` names under `[theme]`.
 
@@ -22,10 +27,12 @@ SuepOS starts in the mode `suepos.toml` names under `[theme]`.
 
 | Where | What |
 |---|---|
-| Boot menu | Black, the dotted "suep" logo, VT323 and Space Mono |
+| Boot menu | Black, the dotted "andromeda" logo (the release's codename), VT323 and Space Mono |
 | Boot splash | Stars streak in, then the disk spins up; its brightness is the progress |
 | Login | A live black hole, at most 30 pictures a second, amber clock, status bar |
 | Desktop | Dark translucent panel, status widget, the real constellation Andromeda with M31 |
+| Loading the desktop | The logo and a light running past. It shows no progress, because nobody knows it |
+| Icons | Glowing glyphs on dark tiles for apps, settings and folders. The rest is Breeze |
 | Lock screen | The black hole, as a still picture |
 | Konsole, fish, fastfetch, spkg | Colors, prompt and logo; all follow the mode |
 | Sounds | A low hum at login and quiet clicks and beeps |
@@ -62,6 +69,11 @@ still. `live=false` in `/etc/suepos/login.conf` always shows the still.
 - `theme/build.sh` runs all of that and leaves `suepos-theme_*.deb` in `out/debs/`
   and the installer's and live menu's pictures in `out/theme-art/`. It skips the
   work if nothing changed. `image/build.sh` calls it.
+- `theme/render/icons.py` makes the icon theme: Breeze's single-color glyphs, and a
+  few drawn there, on tiles. They name colors instead of holding them, so Plasma
+  recolors them. To cover another app, add its icon name to the table.
+- `suepos-follow-wallpaper.path` (a systemd user unit) runs `phosphor
+  --follow-wallpaper` when Plasma saves its settings.
 - `phosphor-system` writes the system-wide part: `/etc/suepos/`,
   `/etc/default/grub.d/suepos-theme.cfg`, defaults in `/etc/xdg/`.
 
@@ -71,7 +83,7 @@ A program or script that wants to match can read `/etc/suepos/palette`.
 
 `image/test-install.sh` installs SuepOS in a VM, watches the screen from boot
 menu to desktop, logs in by typing the password, checks for leftover Debian
-branding, changes the mode and restarts. It fails if the desktop uses more than
+branding, changes the mode by command and by wallpaper, and restarts. It fails if the desktop uses more than
 1600 MB of memory with nothing open, or more than 5% of the CPU when idle.
 `image/test-bootmenu.sh` does the live ISO's menus.
 

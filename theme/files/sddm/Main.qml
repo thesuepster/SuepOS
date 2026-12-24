@@ -51,9 +51,16 @@ Rectangle {
         return "up " + (d ? d + "d " : "") + h + "h " + String(m % 60).padStart(2, "0") + "m"
     }
 
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
+    Timer {
+        interval: 1000; running: true; repeat: true
+        onTriggered: {
+            const t = new Date(), jump = t - root.now
+            root.now = t
+            if (jump < 0 || jump > 5000) root.readUptime()    // the clock was set
+        }
+    }
 
-    Component.onCompleted: {
+    function readUptime() {
         // The system allows this theme to read files (see 10-suepos.conf).
         const ask = new XMLHttpRequest()
         ask.onreadystatechange = function () {
@@ -61,6 +68,10 @@ Rectangle {
             if (ask.readyState === XMLHttpRequest.DONE && s > 0) root.bootTime = Date.now() - s * 1000
         }
         try { ask.open("GET", "file:///proc/uptime"); ask.send() } catch (e) {}
+    }
+
+    Component.onCompleted: {
+        readUptime()
         password.forceActiveFocus()
     }
 
@@ -94,7 +105,7 @@ Rectangle {
             font { family: root.mono; pixelSize: 16 * root.u }
             color: root.dim
             textFormat: Text.PlainText
-            text: "■ " + (root.userName || "login") + "@" + (sddm.hostName || "suepos")
+            text: "■ " + (sddm.hostName || "suepos")
         }
         Text {
             anchors.centerIn: parent
@@ -113,7 +124,7 @@ Rectangle {
     Image {
         anchors { left: parent.left; top: bar.bottom; leftMargin: 40 * root.u; topMargin: 34 * root.u }
         source: "art/logo-" + root.mode + ".png"
-        height: 84 * root.u; fillMode: Image.PreserveAspectFit
+        height: 72 * root.u; fillMode: Image.PreserveAspectFit
         horizontalAlignment: Image.AlignLeft
         smooth: true; mipmap: true
     }

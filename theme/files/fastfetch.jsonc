@@ -1,7 +1,7 @@
 // SuepOS defaults. Your own go in ~/.config/fastfetch/config.jsonc.
 // Colors are the terminal's own, so they follow the phosphor mode.
 {
-  "logo": { "source": "/usr/share/suepos/logo.txt", "type": "file", "color": { "1": "1;39" }, "padding": { "top": 1, "left": 1, "right": 3 } },
+  "logo": { "source": "/usr/share/suepos/logo.txt", "type": "file", "color": { "1": "1;39" }, "position": "top", "padding": { "top": 1, "left": 1, "right": 1 } },
   "display": { "separator": "  ", "color": { "keys": "90", "title": "1;39" }, "key": { "width": 11 } },
   "modules": [
     { "type": "title", "format": "■ {user-name}@{host-name}" },

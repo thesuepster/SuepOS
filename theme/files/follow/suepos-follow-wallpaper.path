@@ -1,0 +1,7 @@
+# Plasma keeps the chosen wallpaper in this file.
+[Unit]
+Description=Watch for a new SuepOS wallpaper
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%E/plasma-org.kde.plasma.desktop-appletsrc

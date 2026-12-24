@@ -1,0 +1,19 @@
+#!/bin/sh
+# Live session only: sets the time zone as soon as there is internet, so the clock
+# is right long before the installer asks where you are. Asks the same service the
+# installer does, and leaves a zone somebody already chose alone.
+set -eu
+zone() { timedatectl show -p Timezone --value; }
+
+nm-online -q -t 3600 || exit 0
+for wait in 1 2 5 15 60; do
+  [ "$(zone)" = UTC ] || [ "$(zone)" = Etc/UTC ] || exit 0
+  found=$(curl -fsS -m 10 https://geoip.kde.org/v1/calamares | sed -n 's/.*"time_zone": *"\([A-Za-z0-9_+/-]*\)".*/\1/p') || found=""
+  if [ -n "$found" ] && [ -f "/usr/share/zoneinfo/$found" ]; then
+    timedatectl set-timezone "$found"
+    echo "Time zone: $found"
+    exit 0
+  fi
+  sleep "$wait"
+done
+echo "Couldn't find out the time zone; the clock stays on UTC"

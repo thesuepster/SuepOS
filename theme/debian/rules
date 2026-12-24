@@ -7,7 +7,7 @@ ART = debian/art
 	dh $@
 
 override_dh_auto_build:
-	test -d $(ART) || { python3 -B render/art.py $(ART) && python3 -B render/sounds.py $(ART)/sounds; }
+	test -d $(ART) || { python3 -B render/art.py $(ART) && python3 -B render/sounds.py $(ART)/sounds && python3 -B render/icons.py $(ART)/icons; }
 
 override_dh_auto_install:
 	python3 -B make.py $(ART) debian/suepos-theme

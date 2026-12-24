@@ -27,6 +27,13 @@ install -d -o "$user" -g "$group" "$home/.config"
 printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "$home/.config/kscreenlockerrc"
 chown "$user:$group" "$home/.config/kscreenlockerrc"
 
+# Nobody has a name here, so the terminal only shows the computer's.
+if [ -e /etc/xdg/fastfetch/config.jsonc ]; then
+  install -d -o "$user" -g "$group" "$home/.config/fastfetch"
+  sed 's/{user-name}@//' /etc/xdg/fastfetch/config.jsonc > "$home/.config/fastfetch/config.jsonc"
+  chown "$user:$group" "$home/.config/fastfetch/config.jsonc"
+fi
+
 # "Install SuepOS" icon on the live desktop.
 if [ -e /usr/share/applications/suepos-install.desktop ]; then
   install -d -o "$user" -g "$group" "$home/Desktop"

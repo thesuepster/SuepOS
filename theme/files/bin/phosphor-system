@@ -12,6 +12,9 @@ mode="${1:-}"
 case "$mode" in amber|green|blue) ;; *) echo "phosphor-system: pick amber, green or blue" >&2; exit 2 ;; esac
 [ "$(id -u)" = 0 ] || { echo "phosphor-system: needs root" >&2; exit 1; }
 src=/usr/share/suepos/phosphor/$mode
+# One at a time: a second change waits for the first.
+exec 9> /run/lock/suepos-phosphor
+flock 9
 image=""
 [ "${2:-}" = --image ] && image=1
 
@@ -27,6 +30,7 @@ if command -v kwriteconfig6 >/dev/null; then
   export XDG_CONFIG_HOME=/nonexistent
   set_default kdeglobals --group KDE --key LookAndFeelPackage "org.suepos.eventhorizon.$mode"
   set_default kdeglobals --group General --key ColorScheme "EventHorizon$name"
+  set_default kdeglobals --group Icons --key Theme event-horizon
   # A look can't bring its own fonts, so they are set here.
   regular="-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
   set_default kdeglobals --group General --key font "Space Mono,10,$regular"
@@ -38,7 +42,7 @@ if command -v kwriteconfig6 >/dev/null; then
   set_default kdeglobals --group Sounds --key Theme suepos
   set_default konsolerc --group "Desktop Entry" --key DefaultProfile "EventHorizon$name.profile"
   set_default kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General \
-    --key Image "/usr/share/wallpapers/SuepOS-BlackHole-$name"
+    --key Image "/usr/share/wallpapers/BlackHole-$name"
   chmod 644 /etc/xdg/kdeglobals /etc/xdg/konsolerc /etc/xdg/kscreenlockerrc
 fi
 

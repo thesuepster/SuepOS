@@ -49,14 +49,20 @@ calamares -d >/run/calamares.out 2>&1 &
 for _ in $(seq 60); do xdotool search --onlyvisible --class calamares >/dev/null 2>&1 && break; sleep 1; done
 sleep 15 # it checks the disk, memory and network first
 shot welcome;   key alt+n
+[ "$(timedatectl show -p Timezone --value)" != UTC ] && echo "  · Time zone found: $(timedatectl show -p Timezone --value)" || { echo "✗ The live session is still on UTC"; journalctl -u suepos-live-clock --no-pager | tail; WRONG=1; }
+[ "$(uname -n)" = suepos-live ] || { echo "✗ The live system is called $(uname -n)"; WRONG=1; }
 sleep 3; shot location;  key alt+n
 shot keyboard;  key alt+n
 sleep 5; shot disk;      key alt+n
 sleep 2; shot user-empty
 type "Suep Tester"; key Tab     # name; the login name follows from it
 key ctrl+a; type "tester"; key Tab
-key ctrl+a; type "suepos-test"; key Tab
-type "correct horse 42"; key Tab; type "correct horse 42"
+type "suepos-test"; key Tab     # must be empty, or the name comes out wrong
+# With "Require strong passwords" ticked, a weak one must not get past this page.
+type "12345678"; key Tab; type "12345678"; key Tab; key space
+sleep 2; shot user-weak; key alt+n
+sleep 2; shot user-still
+key shift+Tab; key ctrl+a; type "correct horse 42"; key shift+Tab; key ctrl+a; type "correct horse 42"
 sleep 2; shot user;      key alt+n
 sleep 2; shot summary;   key alt+i
 shot confirm;   key alt+i
@@ -74,7 +80,9 @@ grep -i -E 'ERROR|failed' "$LOG" | tail -20
 DISK="$(lsblk -pnro NAME,FSTYPE | awk '$2=="btrfs"{print $1; exit}')"
 mount "$DISK" -o subvol=@ /mnt || trouble "There is no installed system"
 cat /mnt/etc/fstab; ls /mnt/boot
-finish 0
+[ "$(cat /mnt/etc/hostname)" = suepos-test ] || { echo "✗ The computer is called '$(cat /mnt/etc/hostname)'"; WRONG=1; }
+ls /mnt/usr/local/sbin/suepos-live-* /mnt/etc/systemd/system/suepos-live-* /mnt/home/live 2>/dev/null && { echo "✗ Parts of the live session were installed too"; WRONG=1; }
+finish "${WRONG:-0}"
 EOF
 cat > "$TMP/cd/installed.sh" <<'EOF'
 #!/bin/bash
@@ -102,8 +110,11 @@ vm() { # vm <minutes> <log> <qemu options...>
     "${UNIT_ARGS[@]}" "$@" -serial stdio < /dev/null | tee "$log" || echo "✗ The VM didn't finish"
 }
 
+screen() { "$REPO/image/vm-screen.py" "$TMP/monitor" "$@" || echo "✗ Can't reach the VM's screen"; }
+
 echo "■ Installing $(basename "$ISO") on an empty disk"
 test_unit install.sh
+(sleep 100; screen shot "$SHOTS/live-desktop.png") &
 vm 35 "$TMP/install.log" -no-reboot -drive "file=$ISO,media=cdrom,readonly=on" "${KERNEL_ARGS[@]}" \
   -virtfs "local,path=$SHOTS,mount_tag=shots,security_model=none"
 grep -q 'INSTALL-EXIT=0' "$TMP/install.log" || { echo "✗ The installation failed"; exit 1; }
@@ -114,7 +125,6 @@ fresh() { DISK="$TMP/$1.qcow2"; qemu-img create -q -f qcow2 -b "$TMP/disk.raw" -
 
 echo "■ Starting the installed system and testing the theme on it"
 fresh theme; test_unit theme.sh
-screen() { "$REPO/image/vm-screen.py" "$TMP/monitor" "$@" || echo "✗ Can't reach the VM's screen"; }
 screen watch "$SHOTS" 60 &
 vm 25 "$TMP/theme.log" | while IFS= read -r line; do
   printf '%s\n' "$line"
