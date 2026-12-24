@@ -39,6 +39,16 @@ apt-get update -qq >/dev/null 2>&1
 apt-get install -y -qq --no-install-recommends xvfb xdotool openbox imagemagick x11-utils >/dev/null 2>&1 || { echo "✗ Can't get the tools for driving the installer"; finish 1; }
 mkdir -p /run/shots; mount -t 9p -o trans=virtio,version=9p2000.L shots /run/shots
 export DISPLAY=:99 QT_QPA_PLATFORM=xcb LC_ALL=en_US.UTF-8
+LIVE="$(id -nu 1000)"
+live_desktop() { # live_desktop <what it means when it's there> <when it isn't>
+  for _ in $(seq 90); do pgrep -u "$LIVE" -x plasmashell >/dev/null && { echo "  · $1"; return; }; sleep 1; done
+  echo "✗ $2"; WRONG=1; why
+}
+why() {
+  cat /etc/sddm.conf /etc/sddm.conf.d/* 2>/dev/null; cat /proc/cmdline; loginctl list-sessions --no-pager
+  journalctl -b --no-pager -o short-monotonic | grep -v -E 'kernel|audit' | grep -i -E 'sddm|plasma|kwin|session|pam|live' | tail -120
+}
+live_desktop "The live desktop is up" "The live session didn't log itself in"
 Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 2
 openbox >/dev/null 2>&1 &
 shot() { import -window root "/run/shots/$(date +%H%M%S)-$1.png" 2>/dev/null; echo "  · $1"; }
@@ -58,11 +68,12 @@ sleep 2; shot user-empty
 type "Suep Tester"; key Tab     # name; the login name follows from it
 key ctrl+a; type "tester"; key Tab
 type "suepos-test"; key Tab     # must be empty, or the name comes out wrong
-# With "Require strong passwords" ticked, a weak one must not get past this page.
-type "12345678"; key Tab; type "12345678"; key Tab; key space
+# "Require strong passwords" is ticked, so a weak one must not get past this page.
+# If it does, it becomes the password, and nobody can log in later.
+type "12345678"; key Tab; type "12345678"
 sleep 2; shot user-weak; key alt+n
 sleep 2; shot user-still
-key shift+Tab; key ctrl+a; type "correct horse 42"; key shift+Tab; key ctrl+a; type "correct horse 42"
+key ctrl+a; type "correct horse 42"; key shift+Tab; key ctrl+a; type "correct horse 42"
 sleep 2; shot user;      key alt+n
 sleep 2; shot summary;   key alt+i
 shot confirm;   key alt+i
@@ -82,6 +93,10 @@ mount "$DISK" -o subvol=@ /mnt || trouble "There is no installed system"
 cat /mnt/etc/fstab; ls /mnt/boot
 [ "$(cat /mnt/etc/hostname)" = suepos-test ] || { echo "✗ The computer is called '$(cat /mnt/etc/hostname)'"; WRONG=1; }
 ls /mnt/usr/local/sbin/suepos-live-* /mnt/etc/systemd/system/suepos-live-* /mnt/home/live 2>/dev/null && { echo "✗ Parts of the live session were installed too"; WRONG=1; }
+# The live desktop has to last through an install, and come back if it ever ends.
+[ "$(journalctl -b -t sddm-helper | grep -c 'session opened for user live')" = 1 ] || { echo "✗ The live desktop didn't last"; WRONG=1; why; }
+pkill -KILL -u "$LIVE"; sleep 5
+live_desktop "The live desktop comes back by itself" "The live desktop doesn't come back after it ends"
 finish "${WRONG:-0}"
 EOF
 cat > "$TMP/cd/installed.sh" <<'EOF'

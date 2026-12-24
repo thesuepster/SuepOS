@@ -35,4 +35,4 @@ sudo zypper install qemu-x86 qemu-ovmf-x86_64    # one time
 image/run-vm.sh                                  # UEFI; add --bios for legacy boot
 ```
 
-The live session logs in automatically as `suep` (password `live`, from live-config).
+The live session logs in automatically as `live` (password `live`, from live-config).

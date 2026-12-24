@@ -85,12 +85,6 @@ jobs:
       - name: Install it, test the theme and undo
         if: ${{ !cancelled() }}
         run: SUEPOS_SHOTS="$RUNNER_TEMP/shots" image/test-install.sh
-      - name: Screenshots in the log (temporary)
-        if: always()
-        run: |
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          cd "$RUNNER_TEMP/shots" && for f in $(find . -name '*.png' | sort); do
-            echo "IMG $f"; convert "$f" -resize 900x -quality 60 jpg:- | base64 -w 3000 | sed 's/^/B64 /'; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screenshots, path: "${{ runner.temp }}/shots/", retention-days: 14, if-no-files-found: ignore }
