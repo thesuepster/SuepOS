@@ -39,6 +39,13 @@ apt-get update -qq >/dev/null 2>&1
 apt-get install -y -qq --no-install-recommends xvfb xdotool openbox imagemagick x11-utils >/dev/null 2>&1 || { echo "✗ Can't get the tools for driving the installer"; finish 1; }
 mkdir -p /run/shots; mount -t 9p -o trans=virtio,version=9p2000.L shots /run/shots
 export DISPLAY=:99 QT_QPA_PLATFORM=xcb LC_ALL=en_US.UTF-8
+LIVE="$(id -nu 1000)"
+for _ in $(seq 90); do pgrep -u "$LIVE" -x plasmashell >/dev/null && break; sleep 1; done
+if pgrep -u "$LIVE" -x plasmashell >/dev/null; then echo "  · The live desktop is up"; else
+  echo "✗ The live session didn't log itself in"; WRONG=1
+  cat /etc/sddm.conf /etc/sddm.conf.d/* 2>/dev/null; cat /proc/cmdline; loginctl list-sessions --no-pager
+  journalctl -b --no-pager -o short-monotonic | grep -v -E 'kernel|audit' | grep -i -E 'sddm|plasma|kwin|session|pam|live' | tail -120
+fi
 Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 2
 openbox >/dev/null 2>&1 &
 shot() { import -window root "/run/shots/$(date +%H%M%S)-$1.png" 2>/dev/null; echo "  · $1"; }
@@ -58,11 +65,12 @@ sleep 2; shot user-empty
 type "Suep Tester"; key Tab     # name; the login name follows from it
 key ctrl+a; type "tester"; key Tab
 type "suepos-test"; key Tab     # must be empty, or the name comes out wrong
-# With "Require strong passwords" ticked, a weak one must not get past this page.
-type "12345678"; key Tab; type "12345678"; key Tab; key space
+# "Require strong passwords" is ticked, so a weak one must not get past this page.
+# If it does, it becomes the password, and nobody can log in later.
+type "12345678"; key Tab; type "12345678"
 sleep 2; shot user-weak; key alt+n
 sleep 2; shot user-still
-key shift+Tab; key ctrl+a; type "correct horse 42"; key shift+Tab; key ctrl+a; type "correct horse 42"
+key ctrl+a; type "correct horse 42"; key shift+Tab; key ctrl+a; type "correct horse 42"
 sleep 2; shot user;      key alt+n
 sleep 2; shot summary;   key alt+i
 shot confirm;   key alt+i
