@@ -75,6 +75,11 @@ jobs:
             git config --global --add safe.directory /repo
             /repo/image/build.sh" 2>&1 | tail -n 400
           ls -lh out
+      - name: Start the live system many times (temporary)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf xorriso >/dev/null
+          sudo chmod 666 /dev/kvm
+          image/test-live-tmp.sh
       - name: Test spkg in it
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf xorriso >/dev/null
