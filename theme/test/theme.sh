@@ -108,6 +108,37 @@ case "$(cat "$STATE/stage" 2>/dev/null || echo 1)" in
   t "to blue, light, only the desktop" me suep phosphor blue --light --desktop-only
   sleep 6; shot desktop-blue-light
   is "login and boot stayed green" "$(sed -n 's/^mode=//p' /etc/suepos/palette)" "green"
+  t "the icons are ours" test "$(me kreadconfig6 --file kdeglobals --group Icons --key Theme)" = event-horizon-light
+
+  phase "The wallpaper sets the colors"
+  rm -f /etc/sudoers.d/theme-test            # nothing here may need a password
+  t "somebody is watching it" me systemctl --user is-active suepos-follow-wallpaper.path
+  scheme_is() { [[ "$(me kreadconfig6 --file kdeglobals --group General --key ColorScheme)" == "$1" ]]; }
+  system_is() { [[ "$(sed -n 's/^mode=//p' /etc/suepos/palette)" == "$1" ]] && ! pgrep -f phosphor-system; }
+  t "picking the blue black hole" me plasma-apply-wallpaperimage /usr/share/wallpapers/BlackHole-Blue
+  sleep 25                                   # already light blue, so nothing to change
+  t "keeps the light blue desktop" scheme_is EventHorizonBlueLight
+  t "picking the green Andromeda" me plasma-apply-wallpaperimage /usr/share/wallpapers/Andromeda-Green
+  t "turns the desktop green and dark" wait_for 60 scheme_is EventHorizonGreen
+  sleep 10; shot follow-green
+  t "picking the blue one after it" me plasma-apply-wallpaperimage /usr/share/wallpapers/Andromeda-Blue
+  t "turns the desktop blue" wait_for 60 scheme_is EventHorizonBlue
+  t "and login and boot, without a password" wait_for 180 system_is blue
+  sed 's/^/      /' "$OUT"
+  me journalctl --user -u suepos-follow-wallpaper --no-pager -o cat 2>/dev/null | tail -12 | sed 's/^/      /'
+
+  phase "A wallpaper of your own"
+  t "picking one" me plasma-apply-wallpaperimage /usr/share/pixmaps/suepos.png
+  t "brings the default theme" wait_for 60 scheme_is BreezeDark
+  t "and offers to keep SuepOS's" wait_for 20 pgrep -u "$USERNAME" -x notify-send
+  sleep 5; shot own-wallpaper
+  t "going back to the green black hole" me plasma-apply-wallpaperimage /usr/share/wallpapers/BlackHole-Green
+  t "brings the green theme back" wait_for 60 scheme_is EventHorizonGreen
+  t "choosing to keep the theme" me suep phosphor --own-wallpaper keep
+  t "and then a wallpaper of your own" me plasma-apply-wallpaperimage /usr/share/pixmaps/suepos.png
+  sleep 25
+  t "changes nothing" scheme_is EventHorizonGreen
+  t "login and boot are done changing" wait_for 180 system_is green
   echo 2 > "$STATE/stage"; phase "Restarting"; sync; echo THEME-REBOOT; systemctl reboot; sleep 600 ;;
 2)
   phase "After the restart"

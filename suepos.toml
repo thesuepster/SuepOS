@@ -36,8 +36,8 @@ publisher   = "SuepOS"
 
 [live]
 # The live session's user, host and locale (passed to live-config at boot).
-username = "suep"
-hostname = "suepos"
+username = "live"
+hostname = "suepos-live"
 locale   = "en_US.UTF-8"
 keyboard = "us"
 timezone = "UTC"
@@ -101,6 +101,7 @@ mount_options = ["noatime", "compress=zstd:1"]
 groups = ["sudo", "cdrom", "audio", "dip", "video", "plugdev", "users", "netdev"]
 packages = [
   "calamares",
+  "cracklib-runtime",         # the word list behind "Require strong passwords"
   "rsync",                    # Calamares copies the system with rsync
   "btrfs-progs",
   "dosfstools",

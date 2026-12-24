@@ -1,7 +1,7 @@
 {
     "KPackageStructure": "Plasma/Applet",
     "KPlugin": {
-        "Authors": [{ "Name": "suep" }],
+        "Authors": [{ "Name": "SuepOS" }],
         "Category": "System Information",
         "Description": "Clock, date and uptime in a terminal panel",
         "Icon": "suepos",

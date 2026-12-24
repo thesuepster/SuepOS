@@ -1,6 +1,13 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: SuepOS
 Source: https://github.com/thesuepster/SuepOS
+Comment:
+ Most icons in /usr/share/icons/event-horizon* are drawn around glyphs from KDE's
+ Breeze icons (https://invent.kde.org/frameworks/breeze-icons), which are
+ copyright 2014 Uri Herrera and others and under the LGPL, version 3 or later.
+ The icons made from them are under the same license; its text is in
+ /usr/share/common-licenses/LGPL-3. render/icons.py makes them from the package
+ breeze-icon-theme and can be used to change and rebuild them.
 
 Files: *
 Copyright: 2026 suep

@@ -1,11 +1,14 @@
 import QtQuick
 
-// Between login and desktop: the logo and a row of blocks filling up.
+// Between login and desktop: the logo, and a light running along a row of blocks.
+// Nobody knows how long the desktop will take, so this only says that something is
+// happening, not how far along it is.
 Rectangle {
     id: root
     color: "black"
-    property int stage
+    property int stage                           // set by Plasma
     readonly property real u: Math.max(0.62, Math.min(width / 1920, height / 1080))
+    readonly property int blocks: 14
 
     Item {
         id: content
@@ -17,29 +20,24 @@ Rectangle {
             id: logo
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: -40 * root.u }
             source: "images/logo.png"
-            height: 130 * root.u
+            height: 92 * root.u
             fillMode: Image.PreserveAspectFit
             smooth: true; mipmap: true
         }
-        Column {
-            anchors { horizontalCenter: parent.horizontalCenter; top: logo.bottom; topMargin: 48 * root.u }
-            spacing: 14 * root.u
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                font { family: "VT323"; pixelSize: 30 * root.u }
-                color: "@dim@"
-                text: "STARTING THE DESKTOP"
-            }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 8 * root.u
-                Repeater {
-                    model: 6
-                    Rectangle {
-                        width: 34 * root.u; height: 14 * root.u
-                        color: index < root.stage ? "@accent@" : "@line@"
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                    }
+        Row {
+            id: row
+            property real light: -3
+            // Out of one side and back in at the other, like something in orbit.
+            NumberAnimation on light { from: -3; to: root.blocks + 6; duration: 1700; loops: Animation.Infinite }
+            anchors { horizontalCenter: parent.horizontalCenter; top: logo.bottom; topMargin: 52 * root.u }
+            spacing: 8 * root.u
+            Repeater {
+                model: root.blocks
+                Rectangle {
+                    readonly property real behind: row.light - index     // blocks since the light went by
+                    width: 16 * root.u; height: 10 * root.u
+                    color: "@accent@"
+                    opacity: 0.16 + 0.84 * (behind < 0 ? Math.max(0, 1 + behind) : Math.max(0, 1 - behind / 6))
                 }
             }
         }

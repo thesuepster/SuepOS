@@ -20,6 +20,8 @@ FONTS = ROOT / "fonts"
 MODES = tomllib.loads((ROOT / "palettes.toml").read_text())
 EXPOSURE = 2.6
 SPLASH_FRAMES = 40
+OS = tomllib.loads((ROOT.parent / "suepos.toml").read_text())["os"]
+LOGO = OS["codename"]                        # the word on every screen: "andromeda"
 
 
 def rgb(color):
@@ -41,7 +43,7 @@ def save(img, path, **kw):
     img.save(path, **kw)
 
 
-# --- the dotted "suep" ---------------------------------------------------------
+# --- the dotted logo -----------------------------------------------------------
 
 def dotted(text, height, color, scatter=0.0, seed=7, rows=17):
     """Text made of glowing dots, some of them drifting off to the right."""
@@ -63,7 +65,7 @@ def dotted(text, height, color, scatter=0.0, seed=7, rows=17):
             continue
         x, y, size, glow = c + 0.5, r + 0.5, 0.40, 0.78 + 0.22 * rng.random()
         far = c / cols
-        if scatter and rng.random() < max(0, far - 0.35) * 0.55:
+        if scatter and rng.random() < max(0, far - 0.5) * 0.6:
             drift = rng.exponential(extra * 0.35)
             x, y = x + drift, y + rng.normal(0, 0.5 + drift * 0.12)
             size, glow = size * rng.uniform(0.35, 0.8), glow * np.exp(-drift / (extra + 1) * 1.6)
@@ -269,7 +271,7 @@ def login(out):
         ring = ring.reshape(h, 3, w, 3, 3).mean((1, 3))
         save(picture(bh.to_srgb(ring + glow + sky)), out / f"login/back-{mode}.png")
         save(picture(bh.to_srgb(full + glow + sky * clear[..., None])), out / f"login/still-{mode}.jpg", quality=94)
-        save(dotted("suep", 150, p["accent"], scatter=0.35), out / f"login/logo-{mode}.png")
+        save(dotted(LOGO, 150, p["accent"], scatter=0.12), out / f"login/logo-{mode}.png")
 
 
 # --- boot splash ---------------------------------------------------------------
@@ -298,7 +300,7 @@ def splash(out):
 
 
 def splash_parts(d, p):
-    save(dotted("suep", 84, p["accent"], scatter=0.3), d / "logo.png")
+    save(dotted(LOGO, 72, p["accent"], scatter=0.10), d / "logo.png")
     # A star, and the same star streaking in from 24 directions.
     save(streak(3, p["bright"]), d / "star.png")
     base = streak(64, p["bright"])
@@ -323,7 +325,7 @@ def streak(length, color):
 def grub(out):
     for mode, p in MODES.items():
         d = out / f"grub/{mode}"
-        save(dotted("suep", 150, p["accent"], scatter=0.45), d / "logo.png")
+        save(dotted(LOGO, 78, p["accent"], scatter=0.12), d / "logo.png")
         # The chosen entry: a filled bar in nine slices.
         box = rounded((24, 24), rgb(p["accent"]) + (255,), None, 4)
         slices(box, 4, d, "select")
@@ -331,9 +333,9 @@ def grub(out):
         slices(edge, 8, d, "frame")
         # The live ISO's old-style BIOS menu wants one 640x480 picture.
         im = Image.new("RGB", (640, 480))
-        logo = dotted("suep", 74, p["accent"], scatter=0.45)
-        im.paste(logo, (48, 40), logo)
-        ImageDraw.Draw(im).text((50, 132), "SuepOS 13 · ANDROMEDA", rgb(p["dim"]), font("VT323-Regular.ttf", 26))
+        logo = dotted(LOGO, 62, p["accent"], scatter=0.12)
+        im.paste(logo, (48, 48), logo)
+        ImageDraw.Draw(im).text((50, 132), f"{OS['name']} {OS['version']}", rgb(p["dim"]), font("VT323-Regular.ttf", 26))
         save(im, d / "bios.png")
 
 
@@ -359,7 +361,7 @@ def installer_mode(d, mode, p):
     save(picture(bh.to_srgb(hole.light(mode, sky=hole.sky(3000)))), d / "slide-hole.jpg", quality=92)
     chart = star_chart((3840, 2160), p)
     save(chart.crop((960, 180, 3300, 1740)).resize((1800, 1200), Image.LANCZOS), d / "slide-stars.jpg", quality=92)
-    save(dotted("suep", 60, p["accent"], scatter=0.0), d / "wordmark.png")
+    save(text_image(LOGO, "SpaceMono-Bold.ttf", 90, p["accent"]), d / "wordmark.png")
     save(mark(128, p["accent"]), d / "icon.png")
     arrow = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
     ImageDraw.Draw(arrow).polygon([(6, 14), (42, 14), (24, 36)], rgb(p["accent"]) + (255,))

@@ -55,16 +55,16 @@ class Look:
             setattr(self, k, src[k])
         self.id = f"org.suepos.eventhorizon.{mode}" + (".light" if light else "")
         self.scheme = f"EventHorizon{p['name']}" + ("Light" if light else "")
-        self.wallpaper = f"SuepOS-{p['name']}"
-        self.hole = f"SuepOS-BlackHole-{p['name']}"
+        self.wallpaper = f"{CODENAME}-{p['name']}" + ("-Light" if light else "")
+        self.hole = f"BlackHole-{p['name']}"
+        self.icons = "event-horizon" + ("-light" if light else "")
 
     def fill(self, text, **more):
         r, g, b = rgb(self.accent)
-        values = {k: getattr(self, k) for k in KEYS + ("mode", "name", "id", "scheme", "wallpaper", "hole")}
+        values = {k: getattr(self, k) for k in KEYS + ("mode", "name", "id", "scheme", "wallpaper", "hole", "icons")}
         values |= {"kelvin": self.disk, "frames": SPLASH_FRAMES, "version": VERSION,
                    "r": f"{r / 255:.3f}", "g": f"{g / 255:.3f}", "b": f"{b / 255:.3f}",
-                   "accent_rgb": triple(self.accent), "bg_rgb": triple(self.bg),
-                   "icons": "breeze" if self.light else "breeze-dark"} | more
+                   "accent_rgb": triple(self.accent), "bg_rgb": triple(self.bg)} | more
         for k, v in values.items():
             text = text.replace(f"@{k}@", str(v))
         return text
@@ -104,15 +104,19 @@ def shared(art, root):
 
     walls = root / "usr/share/wallpapers"
     meta = lambda i, n: json.dumps({"KPlugin": {"Id": i, "Name": n, "License": "MIT",
-                                                "Authors": [{"Name": "suep"}]}}, indent=2) + "\n"
-    for look in DARK:
+                                                "Authors": [{"Name": "SuepOS"}]}}, indent=2) + "\n"
+    # Light and dark are wallpapers of their own: one that holds both shows up as
+    # half of each in the list. `phosphor` reads the mode from these folder names.
+    for look in LOOKS:
         d = walls / look.wallpaper
-        write(d / "metadata.json", meta(look.wallpaper, f"SuepOS {CODENAME} ({look.name})"))
-        copy(art / f"wallpapers/stars-{look.mode}-light.jpg", d / "contents/images/3840x2160.jpg")
-        copy(art / f"wallpapers/stars-{look.mode}.jpg", d / "contents/images_dark/3840x2160.jpg")
+        write(d / "metadata.json", meta(look.wallpaper, f"{CODENAME} {look.name}"))
+        copy(art / f"wallpapers/stars-{look.mode}{'-light' if look.light else ''}.jpg", d / "contents/images/3840x2160.jpg")
+    for look in DARK:
         d = walls / look.hole
-        write(d / "metadata.json", meta(look.hole, f"SuepOS Black Hole ({look.name})"))
+        write(d / "metadata.json", meta(look.hole, f"Black Hole {look.name}"))
         copy(art / f"wallpapers/hole-{look.mode}.jpg", d / "contents/images/3840x2160.jpg")
+
+    shutil.copytree(art / "icons", root / "usr/share/icons", symlinks=True, dirs_exist_ok=True)
 
     for size in (32, 48, 64, 128, 256):
         copy(art / f"logo/amber-{size}.png", root / f"usr/share/icons/hicolor/{size}x{size}/apps/suepos.png")
@@ -233,7 +237,7 @@ def plasma(art, root):
         write(d / "metadata.json", json.dumps({
             "KPackageStructure": "Plasma/LookAndFeel",
             "KPlugin": {"Id": p.id, "Name": f"Event Horizon {p.name}", "License": "MIT", "Category": "",
-                        "Description": "The SuepOS look", "Authors": [{"Name": "suep"}],
+                        "Description": "The SuepOS look", "Authors": [{"Name": "SuepOS"}],
                         "Website": "https://github.com/thesuepster/SuepOS"},
             "X-Plasma-APIVersion": "2"}, indent=2) + "\n")
         for f in (FILES / "plasma/look").rglob("*"):
@@ -254,7 +258,7 @@ def plasma(art, root):
     d = share / "plasma/desktoptheme/event-horizon"
     write(d / "metadata.json", json.dumps({
         "KPlugin": {"Id": "event-horizon", "Name": "Event Horizon", "License": "MIT",
-                    "Description": "See-through panels with a thin glowing edge", "Authors": [{"Name": "suep"}]},
+                    "Description": "See-through panels with a thin glowing edge", "Authors": [{"Name": "SuepOS"}]},
         "X-Plasma-API": "5.0"}, indent=2) + "\n")
     write(d / "plasmarc", "[AdaptiveTransparency]\nenabled=true\n\n[BlurBehindEffect]\nenabled=true\n\n"
                           "[ContrastEffect]\nenabled=false\n")
@@ -282,6 +286,10 @@ def konsole(root):
             out += f"[Color{i}]\nColor={triple(normal)}\n\n[Color{i}Intense]\nColor={triple(strong)}\n\n[Color{i}Faint]\nColor={triple(mix(normal, p.bg, .4))}\n\n"
         write(root / f"usr/share/konsole/{p.scheme}.colorscheme", out)
         write(root / f"usr/share/konsole/{p.scheme}.profile", p.fill((FILES / "konsole.profile").read_text()))
+    # For a desktop with somebody's own theme on it.
+    plain = DARK[0].fill((FILES / "konsole.profile").read_text()).replace(f"ColorScheme={DARK[0].scheme}", "ColorScheme=Breeze")
+    plain = plain.replace(f"Name=Andromeda {DARK[0].name}", "Name=Andromeda Plain").replace("UseCustomCursorColor=true", "UseCustomCursorColor=false")
+    write(root / "usr/share/konsole/Plain.profile", plain)
 
 
 # --- login screen, boot splash, boot menu -----------------------------------------------
@@ -323,7 +331,7 @@ def boot(art, root):
         grub_theme(art, root / f"usr/share/grub/themes/suepos-{p.mode}", p)
 
 
-def grub_theme(art, d, p, title=f"SuepOS {VERSION} \u00b7 {CODENAME.upper()}"):
+def grub_theme(art, d, p, title=f"SuepOS {VERSION}"):
     """Also used by image/generate.py, for the live ISO's menu."""
     shutil.copytree(art / f"grub/{p.mode}", d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("bios.png"))
     write(d / "theme.txt", p.fill((FILES / "grub/theme.txt").read_text(), title=title))
@@ -341,6 +349,16 @@ def terminal(art, root):
     copy(FILES / "bin/phosphor-system", root / "usr/libexec/suep/phosphor-system")
     for f in ("usr/bin/suep", "usr/libexec/suep/phosphor", "usr/libexec/suep/phosphor-system"):
         (root / f).chmod(0o755)
+    # Follows the wallpaper, and may recolor login and boot without a password.
+    units = root / "usr/lib/systemd/user"
+    for ext in ("path", "service"):
+        copy(FILES / f"follow/suepos-follow-wallpaper.{ext}", units / f"suepos-follow-wallpaper.{ext}")
+    wants = units / "plasma-workspace.target.wants"
+    wants.mkdir(parents=True, exist_ok=True)
+    (wants / "suepos-follow-wallpaper.path").unlink(missing_ok=True)
+    (wants / "suepos-follow-wallpaper.path").symlink_to("../suepos-follow-wallpaper.path")
+    copy(FILES / "follow/org.suepos.phosphor.policy", root / "usr/share/polkit-1/actions/org.suepos.phosphor.policy")
+    copy(FILES / "follow/50-suepos-phosphor.rules", root / "usr/share/polkit-1/rules.d/50-suepos-phosphor.rules")
     copy(FILES / "fish/suep.fish", root / "usr/share/fish/vendor_completions.d/suep.fish")
     copy(FILES / "fish/suepos.fish", root / "usr/share/fish/vendor_conf.d/suepos.fish")
     for name in ("fish_prompt", "fish_right_prompt", "fish_greeting"):

@@ -11,7 +11,7 @@ CustomCursorColor=@accent_rgb@
 CustomCursorTextColor=@bg_rgb@
 
 [General]
-Name=SuepOS @name@
+Name=Andromeda @name@
 Parent=FALLBACK/
 TerminalColumns=110
 TerminalRows=30

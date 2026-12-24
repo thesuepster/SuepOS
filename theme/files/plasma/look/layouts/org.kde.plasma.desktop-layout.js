@@ -27,7 +27,8 @@ clock.writeConfig("dateFormat", "isoDate")
 for (const desktop of desktopsForActivity(currentActivity())) {
     desktop.wallpaperPlugin = "org.kde.image"
     if (desktop.screen === 0) {
-        const u = gridUnit
-        desktop.addWidget("org.suepos.status", 2 * u, 2 * u, 22 * u, 14 * u)
+        // On the right: the icons on the desktop start on the left.
+        const u = gridUnit, screen = screenGeometry(desktop.screen)
+        desktop.addWidget("org.suepos.status", screen.width - 24 * u, 2 * u, 22 * u, 14 * u)
     }
 }

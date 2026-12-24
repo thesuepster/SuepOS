@@ -14,7 +14,7 @@ Rectangle {
     Image {
         id: logo
         anchors { left: parent.left; top: parent.top; leftMargin: 20; topMargin: 26 }
-        width: 164; fillMode: Image.PreserveAspectFit
+        width: 150; fillMode: Image.PreserveAspectFit
         source: "file:/" + Branding.imagePath(Branding.ProductLogo)
         smooth: true; mipmap: true
     }

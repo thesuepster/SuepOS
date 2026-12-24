@@ -1,0 +1,9 @@
+[Unit]
+Description=Recolor everything to match the SuepOS wallpaper
+# Plasma saves many small changes at once; one look at the file does for all.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/libexec/suep/phosphor --follow-wallpaper
