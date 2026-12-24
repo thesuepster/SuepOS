@@ -286,6 +286,10 @@ def konsole(root):
             out += f"[Color{i}]\nColor={triple(normal)}\n\n[Color{i}Intense]\nColor={triple(strong)}\n\n[Color{i}Faint]\nColor={triple(mix(normal, p.bg, .4))}\n\n"
         write(root / f"usr/share/konsole/{p.scheme}.colorscheme", out)
         write(root / f"usr/share/konsole/{p.scheme}.profile", p.fill((FILES / "konsole.profile").read_text()))
+    # For a desktop with somebody's own theme on it.
+    plain = DARK[0].fill((FILES / "konsole.profile").read_text()).replace(f"ColorScheme={DARK[0].scheme}", "ColorScheme=Breeze")
+    plain = plain.replace(f"Name=Andromeda {DARK[0].name}", "Name=Andromeda Plain").replace("UseCustomCursorColor=true", "UseCustomCursorColor=false")
+    write(root / "usr/share/konsole/Plain.profile", plain)
 
 
 # --- login screen, boot splash, boot menu -----------------------------------------------

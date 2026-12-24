@@ -126,14 +126,24 @@ case "$(cat "$STATE/stage" 2>/dev/null || echo 1)" in
   t "and login and boot, without a password" wait_for 180 system_is blue
   sed 's/^/      /' "$OUT"
   me journalctl --user -u suepos-follow-wallpaper --no-pager -o cat 2>/dev/null | tail -12 | sed 's/^/      /'
-  t "your own picture" me plasma-apply-wallpaperimage /usr/share/pixmaps/suepos.png
+
+  phase "A wallpaper of your own"
+  t "picking one" me plasma-apply-wallpaperimage /usr/share/pixmaps/suepos.png
+  t "brings the default theme" wait_for 60 scheme_is BreezeDark
+  t "and offers to keep SuepOS's" wait_for 20 pgrep -u "$USERNAME" -x notify-send
+  sleep 5; shot own-wallpaper
+  t "going back to the green black hole" me plasma-apply-wallpaperimage /usr/share/wallpapers/BlackHole-Green
+  t "brings the green theme back" wait_for 60 scheme_is EventHorizonGreen
+  t "choosing to keep the theme" me suep phosphor --own-wallpaper keep
+  t "and then a wallpaper of your own" me plasma-apply-wallpaperimage /usr/share/pixmaps/suepos.png
   sleep 25
-  t "changes nothing" scheme_is EventHorizonBlue
+  t "changes nothing" scheme_is EventHorizonGreen
+  t "login and boot are done changing" wait_for 180 system_is green
   echo 2 > "$STATE/stage"; phase "Restarting"; sync; echo THEME-REBOOT; systemctl reboot; sleep 600 ;;
 2)
   phase "After the restart"
-  boot_is blue
+  boot_is green
   login_up
-  shot login-blue
+  shot login-green
   finish ;;
 esac

@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: suepos-theme
 Architecture: all
 Depends: libkf6config-bin, plymouth, plymouth-label, plymouth-themes, ${misc:Depends}
-Recommends: breeze-icon-theme, fastfetch, fish, konsole, pkexec, plasma-workspace, polkitd, sddm
+Recommends: breeze-icon-theme, fastfetch, fish, konsole, libnotify-bin, pkexec, plasma-workspace, polkitd, sddm
 Suggests: cool-retro-term
 Description: Event Horizon, the look of SuepOS
  Boot menu, boot splash, login screen, Plasma, Konsole, fish, icons, sounds

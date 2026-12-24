@@ -4,7 +4,8 @@
 # goes through a separate program that runs as root.
 #
 # --follow-wallpaper is for suepos-follow-wallpaper.service, which runs it when
-# Plasma saves its settings: a newly chosen SuepOS wallpaper sets the mode.
+# Plasma saves its settings: a newly chosen SuepOS wallpaper sets the mode, and a
+# picture of your own switches to your own theme, unless you chose to keep this one.
 set -u
 modes="amber green blue"
 system=/usr/libexec/suep/phosphor-system
@@ -12,37 +13,103 @@ system=/usr/libexec/suep/phosphor-system
 usage() {
   cat <<EOF
 Usage: suep phosphor [amber|green|blue] [--light|--dark] [--desktop-only]
+       suep phosphor --own-wallpaper auto|keep|THEME
 
   --light, --dark    light or dark desktop (login and boot are always dark)
   --desktop-only     leave the login screen and boot as they are
+  --own-wallpaper    what the desktop looks like with a wallpaper of your own:
+                     auto   the last theme you used that isn't from SuepOS, or Breeze
+                     keep   the SuepOS theme stays
+                     THEME  one of: plasma-apply-lookandfeel --list
 EOF
 }
 
-mode="" shade="" only="" follow=""
+mode="" shade="" only="" follow="" own="" offer="" want_own=""
 for a in "$@"; do
+  if [ -n "$want_own" ]; then own="$a" want_own=""; continue; fi
   case "$a" in
     amber|green|blue) mode="$a" ;;
     --light) shade=light ;;
     --dark) shade=dark ;;
     --desktop-only) only=1 ;;
     --follow-wallpaper) follow=1 ;;
+    --own-wallpaper) want_own=1 ;;
+    --own-wallpaper=*) own="${a#*=}"; [ -n "$own" ] || want_own=1 ;;
+    --offer-to-keep) offer=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "suep phosphor: \"$a\" isn't a mode. Pick one of: $modes" >&2; exit 2 ;;
   esac
 done
+if [ -n "$want_own" ]; then echo "suep phosphor: --own-wallpaper needs auto, keep or a theme" >&2; exit 2; fi
 if [ "$(id -u)" = 0 ]; then
   echo "suep phosphor: run this as yourself, without sudo. It asks when it needs to." >&2; exit 2
+fi
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/suepos"
+setting="${XDG_CONFIG_HOME:-$HOME/.config}/suepos/own-wallpaper"
+ours() { [[ "$1" == org.suepos.eventhorizon.* ]]; }
+get() { kreadconfig6 "$@" 2>/dev/null; }
+look_now() { get --file kdeglobals --group KDE --key LookAndFeelPackage; }
+save_setting() { mkdir -p "${setting%/*}" && printf '%s\n' "$1" > "$setting"; }
+
+if [ -n "$own" ]; then
+  case "$own" in
+    auto|keep) ;;
+    */*|.*) echo "suep phosphor: \"$own\" isn't the name of a theme" >&2; exit 2 ;;
+    *) [ -d "/usr/share/plasma/look-and-feel/$own" ] || [ -d "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/look-and-feel/$own" ] \
+         || { echo "suep phosphor: there is no theme \"$own\". See them with: plasma-apply-lookandfeel --list" >&2; exit 2; } ;;
+  esac
+  save_setting "$own" || exit 1
+  case "$own" in
+    auto) echo "■ With a wallpaper of your own, the desktop uses your own last theme, or Breeze" ;;
+    keep) echo "■ With a wallpaper of your own, the desktop keeps the SuepOS theme" ;;
+    *)    echo "■ With a wallpaper of your own, the desktop uses $own" ;;
+  esac
+  [ -n "$mode$shade" ] || exit 0
+fi
+
+# Runs on its own after a switch, for as long as the notification is up.
+if [ -n "$offer" ]; then
+  before="$(cat "$state/look-before" 2>/dev/null)"
+  answer="$(timeout 300 notify-send --app-name=SuepOS --icon=suepos --action=keep="Keep the SuepOS theme" \
+    "Your own wallpaper, your own theme" \
+    "The SuepOS theme is off. It comes back when you pick one of its wallpapers." 2>/dev/null)"
+  [ "$answer" = keep ] && ours "$before" || exit 0
+  save_setting keep
+  rest="${before#org.suepos.eventhorizon.}" back=dark
+  [ "$rest" = "${rest%.light}" ] || back=light
+  exec "$0" "${rest%.light}" "--$back" --desktop-only
 fi
 
 # One change at a time, so following the wallpaper never meets a change half done.
 exec 9> "${XDG_RUNTIME_DIR:-$HOME}/.suepos-phosphor.lock"
 flock 9
 
+# konsole_profile <file> <name>: for new windows and the ones already open.
+konsole_profile() {
+  local k s
+  kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$1.profile"
+  command -v busctl >/dev/null || return 0
+  for k in $(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.kde\.konsole/ {print $1}'); do
+    for s in $(busctl --user tree --list "$k" 2>/dev/null | grep -E '^/Sessions/[0-9]+$'); do
+      busctl --user call "$k" "$s" org.kde.konsole.Session setProfile s "$2" >/dev/null 2>&1
+    done
+  done
+}
+
 # --- the wallpaper ---------------------------------------------------------------
-state="${XDG_STATE_HOME:-$HOME/.local/state}/suepos"
-# The picture on every screen, as Plasma saved it. It saves a little late.
+# What every screen shows, as Plasma saved it: a picture, or the name of another
+# kind of wallpaper, such as a slideshow. Plasma saves a little late.
 pictures() {
-  sed -n 's/^Image=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
+  awk '
+    /^\[/ { split($0, g, /[][]+/); id = (g[2] == "Containments") ? g[3] : ""; sub_ = $0; next }
+    id == "" { next }
+    sub_ == "[Containments][" id "]" && /^plugin=/ { kind[id] = substr($0, 8) }
+    sub_ == "[Containments][" id "]" && /^wallpaperplugin=/ { type[id] = substr($0, 17) }
+    sub_ == "[Containments][" id "][Wallpaper][org.kde.image][General]" && /^Image=/ { image[id] = substr($0, 7) }
+    END { for (i in kind) if (kind[i] ~ /^org\.kde\.(plasma\.folder|desktopcontainment)$/)
+            print (type[i] == "" || type[i] == "org.kde.image") ? image[i] : type[i] }
+  ' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
     | sed 's|^file://||; s|/contents/images/[^/]*$||; s|/*$||' | sort -u
 }
 # our_picture <path>: is it one of SuepOS's? Then says so in family, paper_mode and paper_shade.
@@ -63,8 +130,33 @@ if [ -n "$follow" ]; then
   rm -f "$state/before"
   new="$(comm -23 <(printf '%s\n' "$showing") <(sort -u "$state/wallpaper" 2>/dev/null))"
   remember "$showing"
+  # Remember which theme somebody chose for themselves.
+  look="$(look_now)"
+  [ -z "$look" ] || ours "$look" || printf '%s\n' "$look" > "$state/own-look"
   while IFS= read -r p; do our_picture "$p" && break; done <<< "$new"
-  [ -n "$family" ] || exit 0                 # nothing new, or a picture of your own
+  if [ -z "$family" ]; then
+    # A picture of your own on every screen: then the theme makes way for yours.
+    [ -n "$new" ] || exit 0
+    while IFS= read -r p; do
+      if [ -z "$p" ] || our_picture "$p"; then exit 0; fi
+    done <<< "$showing"
+    want="$(cat "$setting" 2>/dev/null)"
+    [ "$want" != keep ] || exit 0
+    [ -z "$look" ] || ours "$look" || exit 0
+    printf '%s\n' "${look:-org.suepos.eventhorizon.amber}" > "$state/look-before"
+    case "$want" in ""|auto) want="$(cat "$state/own-look" 2>/dev/null)" ;; esac
+    if [ -z "$want" ]; then
+      want=org.kde.breezedark.desktop
+      [[ "$look" != *.light ]] || want=org.kde.breeze.desktop
+    fi
+    plasma-apply-lookandfeel -a "$want" || exit 1
+    case "$(get --file konsolerc --group "Desktop Entry" --key DefaultProfile)" in
+      ""|EventHorizon*) konsole_profile Plain "Andromeda Plain" ;;
+    esac
+    flock -u 9
+    systemd-run --user --collect --quiet "$0" --offer-to-keep
+    exit
+  fi
   mode="$paper_mode" shade="$paper_shade"
 else
   # Only if every screen shows one of ours. Your own picture stays.
@@ -75,8 +167,7 @@ else
 fi
 
 # What is in use now.
-get() { kreadconfig6 "$@" 2>/dev/null; }
-look="$(get --file kdeglobals --group KDE --key LookAndFeelPackage)"
+look="$(look_now)"
 now_mode="$(sed -n 's/^mode=//p' /etc/suepos/palette 2>/dev/null)" system_mode="$now_mode" now_shade=dark
 case "$look" in
   org.suepos.eventhorizon.*)
@@ -98,9 +189,13 @@ else
 fi
 say() { printf '%s■%s %s\n' "$on" "$off" "$*"; }
 
-if [ -n "$follow" ] && [ "$mode" = "$now_mode" ] && [ "$shade" = "$now_shade" ]; then exit 0; fi
+if [ -n "$follow" ] && ours "${look:-org.suepos.eventhorizon.}" && [ "$mode" = "$now_mode" ] && [ "$shade" = "$now_shade" ]; then exit 0; fi
 if [ $# = 0 ]; then
-  say "Phosphor mode: $now_mode ($now_shade)"
+  if [ -z "$look" ] || ours "$look"; then
+    say "Phosphor mode: $now_mode ($now_shade)"
+  else
+    say "Phosphor mode: $now_mode, but the desktop has a theme of your own"
+  fi
   [ -z "$system_mode" ] || [ "$system_mode" = "$now_mode" ] || echo "  Login and boot: $system_mode"
   echo "  Change it with: suep phosphor amber|green|blue"
   exit 0
@@ -139,16 +234,9 @@ esac
 
 # Konsole: new windows, then the ones already open.
 case "$(get --file konsolerc --group "Desktop Entry" --key DefaultProfile)" in
-  ""|EventHorizon*)
-    kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$scheme.profile"
+  ""|EventHorizon*|Plain.profile)
     title="Andromeda $name"; [ "$shade" = light ] && title="$title Light"
-    if command -v busctl >/dev/null; then
-      for k in $(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.kde\.konsole/ {print $1}'); do
-        for s in $(busctl --user tree --list "$k" 2>/dev/null | grep -E '^/Sessions/[0-9]+$'); do
-          busctl --user call "$k" "$s" org.kde.konsole.Session setProfile s "$title" >/dev/null 2>&1
-        done
-      done
-    fi
+    konsole_profile "$scheme" "$title"
     say "Konsole: $title" ;;
   *) say "Konsole uses a profile of your own, so it stays as it is" ;;
 esac

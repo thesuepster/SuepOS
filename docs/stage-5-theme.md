@@ -21,6 +21,18 @@ is packed into the boot files). Administrators sitting at the computer need no
 password for that; everybody else does, and for them picking a wallpaper leaves
 login and boot alone. Your own wallpaper and Konsole profile are never replaced.
 
+With a wallpaper of your own, the SuepOS theme makes way: the desktop goes to the
+last theme you chose that isn't from SuepOS, or to Breeze if there is none. A
+notification offers to keep the SuepOS theme instead. You can also set it:
+
+```sh
+suep phosphor --own-wallpaper keep      # the SuepOS theme stays
+suep phosphor --own-wallpaper auto      # your last theme, or Breeze (the default)
+suep phosphor --own-wallpaper org.kde.breeze.desktop   # always this one
+```
+
+Picking a SuepOS wallpaper brings the theme back. Login and boot stay as they are.
+
 SuepOS starts in the mode `suepos.toml` names under `[theme]`.
 
 ## What is themed
@@ -34,7 +46,7 @@ SuepOS starts in the mode `suepos.toml` names under `[theme]`.
 | Loading the desktop | The logo and a light running past. It shows no progress, because nobody knows it |
 | Icons | Glowing glyphs on dark tiles for apps, settings and folders. The rest is Breeze |
 | Lock screen | The black hole, as a still picture |
-| Konsole, fish, fastfetch, spkg | Colors, prompt and logo; all follow the mode |
+| Konsole, fish, fastfetch, spkg | Colors, prompt and the black hole as a logo; all follow the mode |
 | Sounds | A low hum at login and quiet clicks and beeps |
 | Installer | Same colors and fonts, a step list on the left, slides while it copies |
 

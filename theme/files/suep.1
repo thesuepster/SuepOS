@@ -7,6 +7,9 @@ suep \- SuepOS settings from the terminal
 .RB [ \-\-light | \-\-dark ]
 .RB [ \-\-desktop\-only ]
 .br
+.B suep phosphor \-\-own\-wallpaper
+.BR auto | keep |\fITHEME\fR
+.br
 .B suep version
 .SH DESCRIPTION
 .B suep phosphor
@@ -26,6 +29,13 @@ Light or dark desktop. Login and boot are always dark.
 .TP
 .B \-\-desktop\-only
 Leave the login screen and boot as they are.
+.TP
+.B \-\-own\-wallpaper
+What the desktop looks like with a wallpaper that isn't from SuepOS:
+.B auto
+uses the last theme you chose that isn't from SuepOS, or Breeze;
+.B keep
+stays with the SuepOS theme; a theme's name always uses that one.
 .SH FILES
 .TP
 .I /etc/suepos/palette
